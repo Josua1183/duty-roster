@@ -23,6 +23,11 @@ logger = logging.getLogger(__name__)
 
 REGULAR_CONTRACT_ROLES = FULL_TIME_ROLES | {"PART_TIME", "CHEF"}
 RECURRING_SLOT_PREFERENCE_PENALTY = 120
+SERVICE_DEMAND_SETTING_FIELDS = (
+    "kitchen_thresholds", "double_service_guest_threshold", "housekeeping_thresholds",
+    "office_enabled", "office_weekday", "laundry_enabled", "laundry_weekday",
+    "house_round_enabled", "staff_breakfast_enabled",
+)
 
 
 def _solver_employees(queryset):
@@ -33,6 +38,14 @@ def _employee_is_available_on(employee, day, global_start_date):
     if employee.employment_start_date is None and global_start_date and day < global_start_date:
         return False
     return employee.is_available_on(day)
+
+
+def _service_demand_settings_are_default(settings_object):
+    defaults = GlobalSettings()
+    return all(
+        getattr(settings_object, field) == getattr(defaults, field)
+        for field in SERVICE_DEMAND_SETTING_FIELDS
+    )
 
 
 def _weekly_workday_goal(employee, week_start):
@@ -67,7 +80,8 @@ def _berechne_monatsplan_in_db(year: int, month: int, preserve_manual: bool = Tr
     """
     cp = cp_model_module or cp_model
     roster, _ = MonthlyRoster.objects.get_or_create(year=year, month=month)
-    global_start_date = GlobalSettings.load().timekeeping_start_date
+    global_settings = GlobalSettings.load()
+    global_start_date = global_settings.timekeeping_start_date
 
     manual_overrides: Dict[Tuple[int, datetime.date], Tuple[str, str, bool]] = {}
     if preserve_manual:
@@ -145,7 +159,10 @@ def _berechne_monatsplan_in_db(year: int, month: int, preserve_manual: bool = Tr
             end_date__gte=current_dates[0] - timedelta(days=5),
         ).select_related("employee"))
 
-        tages_bedarfe, day_info = ermittle_tages_bedarfe(current_dates, bookings)
+        if _service_demand_settings_are_default(global_settings):
+            tages_bedarfe, day_info = ermittle_tages_bedarfe(current_dates, bookings)
+        else:
+            tages_bedarfe, day_info = ermittle_tages_bedarfe(current_dates, bookings, global_settings)
 
         # Hilfslisten
         azubi_names = [e.short_name for e in employees_qs if e.role_type == "AZUBI"]

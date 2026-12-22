@@ -1,6 +1,8 @@
 import datetime
 from typing import Dict, List, Tuple
 
+from apps.common.models import GlobalSettings
+
 GERMAN_MONTHS = [
     "",
     "Januar",
@@ -147,14 +149,14 @@ def format_booking_columns(day: datetime.date, active_bookings: list) -> dict:
     }
 
 
-def compute_uncovered_for_day(bedarf: dict, day_assignments: list) -> List[str]:
+def compute_uncovered_for_day(bedarf: dict, day_assignments: list, settings_object=None) -> List[str]:
     """Berechnet unbesetzte Dienste für einen Tag basierend auf Tagesbedarf und Zuweisungen."""
     if not bedarf:
         return []
 
     offen: List[str] = []
 
-    if "M" in bedarf:
+    if "M" in bedarf and getattr(settings_object, "staff_breakfast_enabled", True):
         if not any(a.has_m for a in day_assignments):
             offen.append("M")
 
@@ -213,7 +215,7 @@ def compute_uncovered_for_day(bedarf: dict, day_assignments: list) -> List[str]:
         if not (any(a.slot1 == "HL" for a in day_assignments) and any(a.slot2 == "HL" for a in day_assignments)):
             offen.append("HL")
 
-    if "Hausrunde" in bedarf:
+    if "Hausrunde" in bedarf and getattr(settings_object, "house_round_enabled", True):
         if not any(a.slot1 == "HR" or a.slot2 == "HR" for a in day_assignments):
             offen.append("HR")
 
@@ -224,10 +226,10 @@ def compute_uncovered_for_day(bedarf: dict, day_assignments: list) -> List[str]:
             diff = h_need - h_have
             offen.append(f"{diff}xH" if diff > 1 else "H")
 
-    if "B_wochentag" in bedarf:
+    if "B_wochentag" in bedarf and getattr(settings_object, "office_enabled", True):
         if not (any(a.slot1 == "B" for a in day_assignments) and any(a.slot2 == "B" for a in day_assignments)):
             offen.append("B")
-    if "W_Azubi" in bedarf:
+    if "W_Azubi" in bedarf and getattr(settings_object, "laundry_enabled", True):
         if not any(a.slot1 == "W" for a in day_assignments):
             offen.append("W")
 
@@ -364,7 +366,10 @@ def build_monthly_roster_data(
             end_date__gte=current_dates[0] if cards_only else current_dates[0] - timedelta(days=3),
         ).select_related("group_profile").order_by("start_date", "id")
     )
-    tages_bedarfe = {} if cards_only else ermittle_tages_bedarfe(current_dates, bookings)[0]
+    global_settings = GlobalSettings.load()
+    tages_bedarfe = {} if cards_only else ermittle_tages_bedarfe(
+        current_dates, bookings, settings_object=global_settings,
+    )[0]
 
     days_rows = []
     my_days = []
@@ -418,7 +423,7 @@ def build_monthly_roster_data(
 
         day_assignments = [shift for shift in assignments_by_date.get(day, []) if shift.employee_id in {employee.id for employee in employees}]
         uncovered_list = (
-            compute_uncovered_for_day(tages_bedarfe.get(d_str, {}), day_assignments)
+            compute_uncovered_for_day(tages_bedarfe.get(d_str, {}), day_assignments, global_settings)
             if not cards_only and roster is not None and day_assignments
             else []
         )

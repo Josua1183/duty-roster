@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -6,6 +6,7 @@ from django.conf import settings
 from django.test import RequestFactory, TestCase, override_settings
 from django.template.loader import render_to_string
 
+from apps.bookings.models import Booking
 from .htmx import is_htmx
 from apps.users.models import CustomUser, EmployeeProfile
 from .models import GlobalSettings
@@ -29,6 +30,15 @@ class GlobalSettingsTests(TestCase):
         self.assertEqual(settings_object.default_annual_vacation_days, 26)
         self.assertEqual(settings_object.default_max_days_month, 22)
         self.assertEqual(settings_object.default_max_consecutive_days, 5)
+        self.assertEqual(settings_object.kitchen_thresholds, [[30, 1], [60, 2], [120, 3], [180, 4], [250, 5]])
+        self.assertEqual(settings_object.double_service_guest_threshold, 150)
+        self.assertEqual(settings_object.housekeeping_thresholds, [[0, 2], [40, 3], [80, 4], [120, 5]])
+        self.assertTrue(settings_object.office_enabled)
+        self.assertEqual(settings_object.office_weekday, 1)
+        self.assertTrue(settings_object.laundry_enabled)
+        self.assertEqual(settings_object.laundry_weekday, 1)
+        self.assertTrue(settings_object.house_round_enabled)
+        self.assertTrue(settings_object.staff_breakfast_enabled)
 
     def test_staff_can_update_settings_and_regular_employee_cannot_access_page(self):
         from django.urls import reverse
@@ -44,6 +54,12 @@ class GlobalSettingsTests(TestCase):
             "timekeeping_start_date": "2026-09-01", "default_weekly_hours": "37.50",
             "default_annual_vacation_days": "28", "default_max_days_month": "20",
             "default_max_consecutive_days": "4",
+            "kitchen_thresholds": "30 → 1\n60 → 2\n120 → 3\n180 → 4\n250 → 5",
+            "double_service_guest_threshold": "150",
+            "housekeeping_thresholds": "0 → 2\n40 → 3\n80 → 4\n120 → 5",
+            "office_enabled": "on", "office_weekday": "1",
+            "laundry_enabled": "on", "laundry_weekday": "1",
+            "house_round_enabled": "on", "staff_breakfast_enabled": "on",
         }, follow=True)
 
         self.assertEqual(response.status_code, 200)
@@ -54,11 +70,89 @@ class GlobalSettingsTests(TestCase):
         self.assertEqual(settings_object.default_annual_vacation_days, 28)
         self.assertEqual(settings_object.default_max_days_month, 20)
         self.assertEqual(settings_object.default_max_consecutive_days, 4)
+        self.assertEqual(settings_object.kitchen_thresholds, [[30, 1], [60, 2], [120, 3], [180, 4], [250, 5]])
+        self.assertEqual(settings_object.office_weekday, 1)
+        self.assertTrue(settings_object.laundry_enabled)
 
         self.client.force_login(self.worker)
         denied = self.client.get(url)
         self.assertEqual(denied.status_code, 302)
         self.assertTrue(denied.url.startswith(reverse("login")))
+
+
+class ConfigurableSolverDemandTests(TestCase):
+    def setUp(self):
+        self.day = date(2026, 1, 1)  # Donnerstag
+
+    def _demand(self, guests, start_offset=-1, end_offset=1, **settings_changes):
+        settings_object = GlobalSettings.load()
+        for field, value in settings_changes.items():
+            setattr(settings_object, field, value)
+        booking = Booking(
+            custom_name="Testgruppe",
+            start_date=self.day + timedelta(days=start_offset),
+            end_date=self.day + timedelta(days=end_offset),
+            guest_count=guests,
+            use_historical_recommendation=False,
+        )
+        from apps.common.services.solver_demand import ermittle_tages_bedarfe
+
+        return ermittle_tages_bedarfe([self.day], [booking], settings_object=settings_object)[0][self.day.isoformat()]
+
+    def test_guest_thresholds_and_recurring_weekdays_are_configurable(self):
+        demand = self._demand(
+            55,
+            kitchen_thresholds=[[50, 2]],
+            housekeeping_thresholds=[[0, 1], [50, 6]],
+            office_weekday=3,
+            laundry_weekday=3,
+        )
+
+        self.assertEqual(demand["K"], 2)
+        self.assertIn("B_wochentag", demand)
+        self.assertIn("W_Azubi", demand)
+
+        housekeeping_demand = self._demand(
+            55,
+            end_offset=0,
+            housekeeping_thresholds=[[0, 1], [50, 6]],
+        )
+        self.assertEqual(housekeeping_demand["H"], 6)
+
+    def test_services_can_be_disabled_and_guest_threshold_controls_double_staffing(self):
+        demand = self._demand(
+            150,
+            double_service_guest_threshold=100,
+            laundry_enabled=False,
+            office_enabled=False,
+            house_round_enabled=False,
+            staff_breakfast_enabled=False,
+        )
+
+        self.assertEqual(demand["S"], 2)
+        self.assertEqual(demand["FD_ganztag"], 2)
+        self.assertNotIn("M", demand)
+        self.assertNotIn("Hausrunde", demand)
+        self.assertNotIn("B_wochentag", demand)
+        self.assertNotIn("W_Azubi", demand)
+
+        from apps.common.services.solver_demand import ermittle_tages_bedarfe
+        settings_object = GlobalSettings.load()
+        settings_object.staff_breakfast_enabled = False
+        self.assertNotIn("M", ermittle_tages_bedarfe([self.day], [], settings_object)[0][self.day.isoformat()])
+
+    def test_uncovered_display_respects_disabled_optional_services(self):
+        from apps.roster.services import compute_uncovered_for_day
+
+        settings_object = GlobalSettings(
+            office_enabled=False,
+            laundry_enabled=False,
+            house_round_enabled=False,
+            staff_breakfast_enabled=False,
+        )
+        demand = {"M": 1, "Hausrunde": 1, "B_wochentag": 1, "W_Azubi": 1}
+
+        self.assertEqual(compute_uncovered_for_day(demand, [], settings_object), [])
 
 
 class SolverEmployeeAvailabilityTests(TestCase):

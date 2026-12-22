@@ -24,7 +24,7 @@
         <div><h2 class="text-base font-semibold text-slate-900">Standards für neue Mitarbeitende</h2><p class="mt-1 text-xs text-slate-500">Diese Werte werden bei der Neuanlage vorausgefüllt.</p></div>
         <div class="grid gap-4 sm:grid-cols-2">
           {% for field in form %}
-            {% if field.name != "timekeeping_start_date" %}
+            {% if field.name == "default_weekly_hours" or field.name == "default_annual_vacation_days" or field.name == "default_max_days_month" or field.name == "default_max_consecutive_days" %}
               <div class="{% if field.errors %}form-field-error{% endif %}">
                 <label for="{{ field.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ field.label }}</label>
                 {{ field }}
@@ -36,6 +36,46 @@
         </div>
       </section>
     </div>
+    <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div><h2 class="text-base font-semibold text-slate-900">Dienstbedarf &amp; wiederkehrende Dienste</h2><p class="mt-1 text-xs text-slate-500">Die internen Dienstcodes bleiben unverändert; hier werden nur Planungsschwellen und wiederkehrende Dienste angepasst.</p></div>
+      <div class="grid gap-4 lg:grid-cols-2">
+        {% for field in form %}
+          {% if field.name == "kitchen_thresholds" or field.name == "housekeeping_thresholds" %}
+            <div class="{% if field.errors %}form-field-error{% endif %}">
+              <label for="{{ field.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ field.label }} – ab X Gästen → Y Helfer</label>
+              {{ field }}
+              {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+              {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+        {% endfor %}
+        <div class="{% if form.double_service_guest_threshold.errors %}form-field-error{% endif %}">
+          <label for="{{ form.double_service_guest_threshold.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">Großgruppen-Schwelle für 2. Spüler &amp; 2. Frühdienst</label>
+          {{ form.double_service_guest_threshold }}
+          {% for error in form.double_service_guest_threshold.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+      </div>
+      <div class="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+        <div class="space-y-3">
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">{{ form.office_enabled }} {{ form.office_enabled.label }}</label>
+          <div>
+            <label for="{{ form.office_weekday.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">Büro-Wochentag</label>
+            {{ form.office_weekday }}
+            {% for error in form.office_weekday.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">{{ form.laundry_enabled }} {{ form.laundry_enabled.label }}</label>
+          <div>
+            <label for="{{ form.laundry_weekday.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">Wäsche-Wochentag</label>
+            {{ form.laundry_weekday }}
+            {% for error in form.laundry_weekday.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+        </div>
+        <div class="space-y-3">
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">{{ form.house_round_enabled }} {{ form.house_round_enabled.label }}</label>
+          <label class="flex items-center gap-2 text-sm font-medium text-slate-700">{{ form.staff_breakfast_enabled }} {{ form.staff_breakfast_enabled.label }}</label>
+        </div>
+      </div>
+    </section>
     <div class="flex justify-end"><button type="submit" class="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button></div>
   </form>
 

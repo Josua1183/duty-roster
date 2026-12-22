@@ -837,7 +837,7 @@ class LeitungSolverPriorityTests(TestCase):
             short_name="Leitung Küche", role_type="LEITUNG", skills=["K"], can_m=False,
         )
 
-    def _demand(self, dates, _bookings):
+    def _demand(self, dates, _bookings, settings_object=None):
         return (
             {day.isoformat(): ({"K": 1} if day == self.day else {}) for day in dates},
             {day.isoformat(): {} for day in dates},

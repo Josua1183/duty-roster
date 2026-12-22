@@ -3,6 +3,18 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 # Create your models here
+DEFAULT_KITCHEN_THRESHOLDS = ((30, 1), (60, 2), (120, 3), (180, 4), (250, 5))
+DEFAULT_HOUSEKEEPING_THRESHOLDS = ((0, 2), (40, 3), (80, 4), (120, 5))
+
+
+def default_kitchen_thresholds():
+    return [list(item) for item in DEFAULT_KITCHEN_THRESHOLDS]
+
+
+def default_housekeeping_thresholds():
+    return [list(item) for item in DEFAULT_HOUSEKEEPING_THRESHOLDS]
+
+
 class EmailLog(models.Model):
     STATUS_CHOICES = (
         ('sent', 'Gesendet'),
@@ -47,6 +59,11 @@ class PushSubscription(models.Model):
 
 
 class GlobalSettings(models.Model):
+    WEEKDAY_CHOICES = (
+        (0, "Montag"), (1, "Dienstag"), (2, "Mittwoch"), (3, "Donnerstag"),
+        (4, "Freitag"), (5, "Samstag"), (6, "Sonntag"),
+    )
+
     timekeeping_start_date = models.DateField(
         "Globaler Zeiterfassungs-Start", null=True, blank=True,
         help_text="Monate/Tage vor diesem Datum zählen für alle Mitarbeitenden ohne eigenes Eintrittsdatum als nicht erfasst (0 Soll/Saldo).",
@@ -55,6 +72,17 @@ class GlobalSettings(models.Model):
     default_annual_vacation_days = models.PositiveIntegerField("Standard-Urlaubstage pro Jahr", default=26)
     default_max_days_month = models.PositiveIntegerField("Standard Max. Tage pro Monat", default=22)
     default_max_consecutive_days = models.PositiveIntegerField("Standard Max. Tage am Stück", default=5)
+    kitchen_thresholds = models.JSONField("Küchenhelfer-Schwellen", default=default_kitchen_thresholds)
+    double_service_guest_threshold = models.PositiveIntegerField(
+        "Großgruppen-Schwelle für zusätzliche Dienste", default=150,
+    )
+    housekeeping_thresholds = models.JSONField("Hausputz-Schwellen", default=default_housekeeping_thresholds)
+    office_enabled = models.BooleanField("Bürodienst planen", default=True)
+    office_weekday = models.PositiveSmallIntegerField("Büro-Wochentag", choices=WEEKDAY_CHOICES, default=1)
+    laundry_enabled = models.BooleanField("Wäschedienst planen", default=True)
+    laundry_weekday = models.PositiveSmallIntegerField("Wäsche-Wochentag", choices=WEEKDAY_CHOICES, default=1)
+    house_round_enabled = models.BooleanField("Hausrunde (HR) planen", default=True)
+    staff_breakfast_enabled = models.BooleanField("Mitarbeiterfrühstück (M) planen", default=True)
 
     @classmethod
     def load(cls):

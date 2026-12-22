@@ -2,34 +2,54 @@ import datetime
 from datetime import timedelta
 from typing import Dict, List, Optional, Tuple
 
+from apps.common.models import DEFAULT_HOUSEKEEPING_THRESHOLDS, DEFAULT_KITCHEN_THRESHOLDS
 from apps.bookings.models import Booking
 from .solver_constants import TASKS_SET
 
 # -------------------------------------------------------------
 # Hilfsfunktionen für Bedarfsermittlung
 # -------------------------------------------------------------
-def berechne_kuechenhelfer(gaeste: int) -> int:
-    if gaeste >= 250:
-        return 5
-    elif gaeste >= 180:
-        return 4
-    elif gaeste >= 120:
-        return 3
-    elif gaeste >= 60:
-        return 2
-    elif gaeste >= 30:
-        return 1
-    return 0
+def _validated_thresholds(thresholds, fallback):
+    if not isinstance(thresholds, (list, tuple)) or not thresholds:
+        thresholds = fallback
+    parsed = []
+    try:
+        for item in thresholds:
+            if not isinstance(item, (list, tuple)) or len(item) != 2:
+                raise ValueError
+            guest_count, workers = item
+            if (
+                type(guest_count) is not int or guest_count < 0
+                or type(workers) is not int or workers < 0
+            ):
+                raise ValueError
+            parsed.append((guest_count, workers))
+    except (TypeError, ValueError):
+        parsed = list(fallback)
+    parsed.sort()
+    if (
+        len({guest_count for guest_count, _ in parsed}) != len(parsed)
+        or any(parsed[index][1] > parsed[index + 1][1] for index in range(len(parsed) - 1))
+    ):
+        parsed = list(fallback)
+    return parsed
 
 
-def berechne_hausputz(gaeste: int) -> int:
-    if gaeste >= 120:
-        return 5
-    elif gaeste >= 80:
-        return 4
-    elif gaeste >= 40:
-        return 3
-    return 2
+def _threshold_count(gaeste: int, thresholds, fallback) -> int:
+    matching = [workers for guests, workers in _validated_thresholds(thresholds, fallback) if gaeste >= guests]
+    return matching[-1] if matching else 0
+
+
+def berechne_kuechenhelfer(gaeste: int, thresholds=None) -> int:
+    return _threshold_count(gaeste, thresholds or DEFAULT_KITCHEN_THRESHOLDS, DEFAULT_KITCHEN_THRESHOLDS)
+
+
+def berechne_hausputz(gaeste: int, thresholds=None) -> int:
+    return _threshold_count(gaeste, thresholds or DEFAULT_HOUSEKEEPING_THRESHOLDS, DEFAULT_HOUSEKEEPING_THRESHOLDS)
+
+
+def _setting(settings_object, field, default):
+    return getattr(settings_object, field, default) if settings_object is not None else default
 
 
 def _normalize_task_for_model(slot_val: Optional[str]) -> str:
@@ -93,6 +113,7 @@ def bestimme_fruehdienst_typ(
 def ermittle_tages_bedarfe(
     current_dates: List[datetime.date],
     bookings: List[Booking],
+    settings_object=None,
 ) -> Tuple[Dict[str, dict], Dict[str, dict]]:
     """
     Ermittelt den täglichen Schichtbedarf für alle Tage im Monat.
@@ -100,6 +121,19 @@ def ermittle_tages_bedarfe(
     """
     tages_bedarfe: Dict[str, dict] = {}
     day_info: Dict[str, dict] = {}
+    kitchen_thresholds = _setting(settings_object, "kitchen_thresholds", DEFAULT_KITCHEN_THRESHOLDS)
+    housekeeping_thresholds = _setting(settings_object, "housekeeping_thresholds", DEFAULT_HOUSEKEEPING_THRESHOLDS)
+    double_service_threshold = _setting(settings_object, "double_service_guest_threshold", 150)
+    if type(double_service_threshold) is not int or double_service_threshold < 0:
+        double_service_threshold = 150
+    office_enabled = _setting(settings_object, "office_enabled", True)
+    office_weekday = _setting(settings_object, "office_weekday", 1)
+    laundry_enabled = _setting(settings_object, "laundry_enabled", True)
+    laundry_weekday = _setting(settings_object, "laundry_weekday", 1)
+    house_round_enabled = _setting(settings_object, "house_round_enabled", True)
+    staff_breakfast_enabled = _setting(settings_object, "staff_breakfast_enabled", True)
+    office_weekday = office_weekday if type(office_weekday) is int and office_weekday in range(7) else 1
+    laundry_weekday = laundry_weekday if type(laundry_weekday) is int and laundry_weekday in range(7) else 1
 
     tage_ohne_spueler = 0
     for k in [1, 2]:
@@ -186,17 +220,17 @@ def ermittle_tages_bedarfe(
         # 1. Frühdienst (FD)
         fd_typ = bestimme_fruehdienst_typ(d, bookings)
         if fd_typ is not None:
-            dienste[fd_typ] = 2 if gaeste >= 150 else 1
+            dienste[fd_typ] = 2 if gaeste >= double_service_threshold else 1
 
         # 2. Mitarbeiterfrühstück (M)
         heute_hat_gaeste_fruehstueck = fd_typ in ["FD_ganztag", "FD_abreise"]
-        if not heute_hat_gaeste_fruehstueck:
+        if staff_breakfast_enabled and not heute_hat_gaeste_fruehstueck:
             dienste["M"] = 1
 
         # 3. Küchenleitung (KL) & Küche (K)
         s_count = 1
         if hat_gaeste:
-            standard_k_bedarf = berechne_kuechenhelfer(gaeste)
+            standard_k_bedarf = berechne_kuechenhelfer(gaeste, kitchen_thresholds)
             if recommendations:
                 k_bedarf = max(
                     standard_k_bedarf,
@@ -209,7 +243,7 @@ def ermittle_tages_bedarfe(
 
             if len(active_bookings) > 1:
                 k_bedarf = max(k_bedarf, standard_k_bedarf)
-            if gaeste >= 150:
+            if gaeste >= double_service_threshold:
                 s_count = max(s_count, 2)
                 if fd_typ is not None:
                     dienste[fd_typ] = 2
@@ -244,9 +278,9 @@ def ermittle_tages_bedarfe(
                 tage_ohne_spueler = 0
 
         # 5. Hausrunde (HR)
-        if (hat_gaeste and not ist_anreisetag and not ist_abreisetag) or (
+        if house_round_enabled and ((hat_gaeste and not ist_anreisetag and not ist_abreisetag) or (
             abreise_nach_ae and not fruehe_abreise_heute and not ist_anreisetag
-        ):
+        )):
             dienste["Hausrunde"] = 1
 
         # 6. Hausputz (H) & Hausputzleitung (HL)
@@ -260,7 +294,7 @@ def ermittle_tages_bedarfe(
         ):
             dienste["HL"] = 1
             abreise_gaeste = sum(b.guest_count for b in departing_bookings)
-            standard_h_bedarf = berechne_hausputz(max(gaeste, abreise_gaeste))
+            standard_h_bedarf = berechne_hausputz(max(gaeste, abreise_gaeste), housekeeping_thresholds)
             h_recommendations = [
                 b.group_profile.get_recommendation_for_guests(b.guest_count)
                 for b in departing_bookings if getattr(b, "group_profile", None) and getattr(b, "use_historical_recommendation", True)
@@ -272,7 +306,7 @@ def ermittle_tages_bedarfe(
         elif gestern_abreise and (not hat_gaeste or gestern_ae_putz_noetig):
             dienste["HL"] = 1
             yesterday_departures = [b for b in bookings if b.end_date == gestern and b.guest_count > 0]
-            standard_h_bedarf = berechne_hausputz(gestern_gaeste)
+            standard_h_bedarf = berechne_hausputz(gestern_gaeste, housekeeping_thresholds)
             h_recommendations = [
                 b.group_profile.get_recommendation_for_guests(b.guest_count)
                 for b in yesterday_departures if getattr(b, "group_profile", None) and getattr(b, "use_historical_recommendation", True)
@@ -283,8 +317,9 @@ def ermittle_tages_bedarfe(
             )
 
         # 7. Dienstag: Wäsche & Büro
-        if d.weekday() == 1:
+        if office_enabled and d.weekday() == office_weekday:
             dienste["B_wochentag"] = 1
+        if laundry_enabled and d.weekday() == laundry_weekday:
             dienste["W_Azubi"] = 1
 
         tages_bedarfe[d_str] = dienste
