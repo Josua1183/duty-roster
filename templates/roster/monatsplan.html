@@ -240,7 +240,21 @@
                   <td class="whitespace-nowrap px-2.5 py-0.5 text-center text-slate-700{% if user.is_staff %} booking-day-trigger{% endif %}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_guests|default:'' }}</td>
                   <td class="min-w-28 px-2.5 py-0.5 text-slate-800{% if user.is_staff %} booking-day-trigger{% endif %}" title="{{ day.booking_groups }}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="{{ day.booking_groups }} — Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_groups }}</td>
                   <td class="min-w-28 px-2.5 py-0.5 text-slate-500{% if user.is_staff %} booking-day-trigger{% endif %}" title="{{ day.booking_info }}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="{{ day.booking_info }} — Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_info }}</td>
-                  <td class="whitespace-nowrap px-2.5 py-0.5 font-semibold text-red-700" data-uncovered-cell="1">{% if user.is_staff %}{% for item in day.uncovered_items %}{% if item.code in "K S FD KL H HL HR" %}{% for unit in item.request_units %}<button type="button" class="mr-1 rounded px-1 hover:bg-red-100 hover:underline" data-open-request data-date="{{ day.date_iso }}" data-code="{{ item.code }}" data-request-url="{% url 'uncovered_request_create' year=year month=month %}" aria-label="{{ item.code }} offene Schicht am {{ day.date|date:'d.m.' }} anfragen">{{ item.code }}</button>{% endfor %}{% else %}{{ item.label }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ day.uncovered_str }}{% endif %}</td>
+                  <td class="px-2.5 py-0.5 font-semibold text-red-700" data-uncovered-cell="1">
+                    {% if day.uncovered_items %}
+                      <div class="inline-flex flex-wrap items-center gap-1">
+                        {% for item in day.uncovered_items %}
+                          {% if user.is_staff and item.code in "K S FD KL H HL HR" %}
+                            {% for unit in item.request_units %}
+                              <button type="button" class="rounded bg-red-50 px-1.5 py-0.5 text-[0.65rem] hover:bg-red-100 hover:underline" data-open-request data-date="{{ day.date_iso }}" data-code="{{ item.code }}" data-request-url="{% url 'uncovered_request_create' year=year month=month %}" aria-label="{{ item.code }} offene Schicht am {{ day.date|date:'d.m.' }} anfragen">{{ item.code }}</button>
+                            {% endfor %}
+                          {% else %}
+                            <span class="rounded bg-red-50 px-1.5 py-0.5 text-[0.65rem]">{{ item.label }}</span>
+                          {% endif %}
+                        {% endfor %}
+                      </div>
+                    {% endif %}
+                  </td>
                 </tr>
               {% endfor %}
             </tbody>

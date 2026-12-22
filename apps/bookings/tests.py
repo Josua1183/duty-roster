@@ -4,6 +4,7 @@ from io import StringIO
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from unittest.mock import patch
 import json
 import tempfile
 from pathlib import Path
@@ -12,6 +13,7 @@ from django.core.management import call_command
 
 from apps.users.models import CustomUser, EmployeeProfile
 from apps.bookings.models import Booking, BookingLink, GroupProfile, PastStay
+from apps.common.services.solver_service import berechne_monatsplan_in_db
 from apps.common.services.solver_demand import ermittle_tages_bedarfe
 from apps.roster.models import DailyShiftAssignment, MonthlyRoster
 from apps.timekeeping.models import TimeEntry
@@ -67,17 +69,46 @@ class PastStayImportTests(TestCase):
 
 
 class SeedDemoCommandTests(TestCase):
-    def test_seed_demo_creates_fake_data_idempotently(self):
+    @patch("apps.bookings.management.commands.seed_demo.timezone.localdate", return_value=date(2026, 12, 22))
+    def test_seed_demo_creates_fake_data_idempotently(self, _mock_localdate):
         call_command("seed_demo", stdout=StringIO())
         call_command("seed_demo", stdout=StringIO())
 
-        self.assertEqual(CustomUser.objects.count(), 11)
-        self.assertEqual(EmployeeProfile.objects.count(), 11)
+        self.assertEqual(CustomUser.objects.count(), 14)
+        self.assertEqual(EmployeeProfile.objects.count(), 14)
         self.assertEqual(GroupProfile.objects.count(), 4)
         self.assertEqual(PastStay.objects.count(), 4)
         self.assertEqual(Booking.objects.filter(custom_name__startswith="Demo:").count(), 4)
         self.assertTrue(all(email.endswith("@example.org") for email in CustomUser.objects.values_list("email", flat=True)))
         self.assertTrue(CustomUser.objects.get(email="leitung@example.org").is_superuser)
+
+        eva = EmployeeProfile.objects.get(user__email="eva@example.org")
+        self.assertEqual((eva.role_type, eva.weekly_hours, eva.skills, eva.preferences),
+                         ("CHEF", 32, ["KL", "K", "B", "P_gruen", "FD"], {"FD": 25}))
+        jonas = EmployeeProfile.objects.get(user__email="jonas@example.org")
+        self.assertTrue({"KL", "HL", "HR", "K", "H", "FD"}.issubset(jonas.skills))
+        self.assertFalse(jonas.can_m)
+        self.assertEqual(sum("KL" in employee.skills for employee in EmployeeProfile.objects.all()), 5)
+
+        stay = PastStay.objects.get(group__name="Vereinsfreizeit")
+        self.assertEqual((stay.guest_count, stay.k_count, stay.s_count, stay.h_count), (86, 2, 1, 4))
+        booking = Booking.objects.get(custom_name="Demo: Vereinsfreizeit")
+        self.assertEqual((booking.start_date, booking.end_date), (date(2027, 1, 18), date(2027, 1, 21)))
+        self.assertNotEqual(booking.info_text, "Beispielbuchung – frei erfundene Daten")
+
+    @patch("apps.bookings.management.commands.seed_demo.timezone.localdate", return_value=date(2026, 12, 22))
+    def test_seed_demo_fully_covers_january_2027_and_keeps_leitung_off_duty(self, _mock_localdate):
+        call_command("seed_demo", stdout=StringIO())
+
+        success, message = berechne_monatsplan_in_db(2027, 1)
+
+        self.assertTrue(success, message)
+        roster = MonthlyRoster.objects.get(year=2027, month=1)
+        self.assertEqual(roster.error_message, "")
+        self.assertEqual(roster.shifts.count(), EmployeeProfile.objects.count() * 31)
+        leitung = EmployeeProfile.objects.get(user__email="leitung@example.org")
+        self.assertFalse(leitung.skills)
+        self.assertFalse(roster.shifts.filter(employee=leitung).exclude(slot1="-", slot2="-", has_m=False).exists())
 
 
 class BookingYearPlanTests(TestCase):

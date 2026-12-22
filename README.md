@@ -27,6 +27,8 @@ docker compose up --build -d
 docker compose exec backend python manage.py seed_demo
 ```
 
+`entrypoint.sh` führt `migrate` beim Start des Backend-Containers automatisch aus. Starte währenddessen keinen parallelen `docker compose exec backend python manage.py migrate`-Befehl: Warte, bis die Migrationen abgeschlossen sind, sonst kann der parallele Prozess mit `exit status 137` enden.
+
 Öffne anschließend <http://127.0.0.1:8002>. Die Demo-Leitung meldet sich mit `leitung@example.org` und dem Wert aus `SEED_DEMO_PASSWORD` in `.env` an. Das Beispielpasswort ist nur für lokale Demos gedacht: vor produktiver Nutzung ändern, Demo-Konten entfernen und einen individuellen `SECRET_KEY` setzen.
 
 ## Lokal mit `uv`
