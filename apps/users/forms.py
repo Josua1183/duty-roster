@@ -5,6 +5,7 @@ from django.utils import timezone
 import json
 from datetime import date
 
+from apps.common.display_labels import role_display_label, task_display_label
 from apps.common.models import GlobalSettings
 from .models import EmployeeProfile, RecurringSlotPreference, WeeklyHoursChange
 
@@ -148,13 +149,22 @@ class EmployeeForm(forms.ModelForm):
         self.is_create = is_create if is_create is not None else not bool(self.instance.pk)
         self.fields["weekly_hours"].required = False
         self.fields["annual_vacation_days"].required = False
+        global_settings = GlobalSettings.load()
+        self.fields["skills"].choices = [
+            (code, f"{code} – {task_display_label(code, label.partition(' – ')[2], global_settings)}")
+            for code, label in SKILL_CHOICES
+        ]
+        self.fields["role_type"].choices = [("", "---------")] + [
+            (code, role_display_label(code, label, global_settings))
+            for code, label in EmployeeProfile.ROLE_CHOICES
+        ]
         if (
             self.is_create and not self.is_bound
             and "simple_mode" not in self.initial
             and not self.initial.get("is_staff", False)
         ):
             self.fields["simple_mode"].initial = True
-        settings_object = GlobalSettings.load()
+        settings_object = global_settings
         global_start_date = settings_object.timekeeping_start_date
         self.fields["employment_start_date"].help_text = (
             f"Leer = globaler Start ({global_start_date:%d.%m.%Y})"

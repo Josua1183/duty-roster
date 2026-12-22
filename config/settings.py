@@ -117,6 +117,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'apps.common.context_processors.navigation_badges',
                 'apps.common.context_processors.site_branding',
+                'apps.common.context_processors.display_label_overrides',
                 'apps.common.context_processors.cap_widget',
                 'apps.common.context_processors.simple_mode',
                 'apps.common.context_processors.tailwind_cdn_fallback',

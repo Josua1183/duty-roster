@@ -1,6 +1,7 @@
 import datetime
 from typing import Dict, List, Tuple
 
+from apps.common.display_labels import task_display_label
 from apps.common.models import GlobalSettings
 
 GERMAN_MONTHS = [
@@ -113,6 +114,51 @@ def get_shift_style(slot1: str, has_m: bool = False, slot2: str = "-", approved_
     if key.upper() == "KR":
         key = "KR"
     return SHIFT_STYLE_MAP.get(key, "bg-gray-50 text-gray-700 font-medium")
+
+
+def get_task_meta(settings_object=None) -> List[Tuple[str, str, str]]:
+    task_meta = []
+    for code, default_label, time_info in TASK_META:
+        label = task_display_label(code, default_label, settings_object)
+        if label != default_label:
+            time_info = ""
+        task_meta.append((code, label, time_info))
+    return task_meta
+
+
+def get_task_info_map(settings_object=None) -> Dict[str, Tuple[str, str]]:
+    task_info_map = {
+        code: (label, time_info)
+        for code, label, time_info in get_task_meta(settings_object)
+    }
+    task_info_map["kr"] = task_info_map["KR"]
+    return task_info_map
+
+
+def get_slot_choices(settings_object=None):
+    task_meta = get_task_meta(settings_object)
+    slot1_choices = [
+        (code, f"{'kr' if code == 'KR' else code} – {label}")
+        for code, label, _ in task_meta
+        if code != "M"
+    ]
+    slot2_choices = [("-", "- – Kein Dienst / Frei")] + [
+        (code, f"{'kr' if code == 'KR' else code} – {label}")
+        for code, label, _ in task_meta
+        if code not in ("M", "-")
+    ]
+    return slot1_choices, slot2_choices
+
+
+def get_task_legend(settings_object=None):
+    return [
+        {
+            "code": code,
+            "label": label,
+            "style_classes": get_shift_style(code, has_m=code == "M"),
+        }
+        for code, label, _ in get_task_meta(settings_object)
+    ]
 
 
 def format_booking_columns(day: datetime.date, active_bookings: list) -> dict:
@@ -236,42 +282,49 @@ def compute_uncovered_for_day(bedarf: dict, day_assignments: list, settings_obje
     return offen
 
 
-def describe_shift_for_employee(slot1: str, slot2: str, has_m: bool) -> dict:
+def describe_shift_for_employee(slot1: str, slot2: str, has_m: bool, settings_object=None) -> dict:
     """Erstellt verständliche Titel und Detailzeilen für die mobile Kartenansicht."""
     s1 = (slot1 or "-").strip()
     s2 = (slot2 or "-").strip()
+    task_info_map = get_task_info_map(settings_object)
+    m_label = task_display_label("M", "M", settings_object)
 
     details: List[str] = []
     if has_m:
-        details.append("Mitarbeiterfrühstück (ab 06:45 Uhr)")
+        details.append(f"{task_info_map['M'][0]} (ab 06:45 Uhr)")
 
     if s1 in ("F", "-") and s2 in ("-", "") and not has_m:
         return {
-            "headline": "Frei",
+            "headline": task_info_map["F"][0],
             "details": ["Kein Dienst eingeteilt"],
             "is_off": True,
         }
 
     if s1 == "U":
-        return {"headline": "Urlaub", "details": ["Genehmigter Urlaub"], "is_off": True}
+        leave_label = task_info_map["U"][0]
+        leave_detail = "Genehmigter Urlaub" if leave_label == "Urlaub" else f"Genehmigter {leave_label}"
+        return {"headline": leave_label, "details": [leave_detail], "is_off": True}
     if s1.upper() == "KR":
-        return {"headline": "Krank", "details": ["Krankmeldung"], "is_off": True}
+        return {"headline": task_info_map["KR"][0], "details": [task_info_map["KR"][1]], "is_off": True}
     if s1 == "SC":
-        return {"headline": "Berufsschule / Seminar", "details": ["Schul- bzw. Seminartag"], "is_off": False}
+        school_label = task_info_map["SC"][0]
+        school_detail = "Schul- bzw. Seminartag" if school_label == "Berufsschule / Seminar" else school_label
+        return {"headline": school_label, "details": [school_detail], "is_off": False}
 
-    label1, info1 = TASK_INFO_MAP.get(s1, (s1, ""))
-    label2, info2 = TASK_INFO_MAP.get(s2, (s2, ""))
+    label1, info1 = task_info_map.get(s1, (s1, ""))
+    label2, info2 = task_info_map.get(s2, (s2, ""))
+    m_prefix = f"{m_label} + " if m_label != "M" else "M + "
 
     if s1 == s2:
-        headline = f"{'M + ' if has_m else ''}{label1}"
+        headline = f"{m_prefix if has_m else ''}{label1}"
         details.append(f"Ganztags: {label1}" + (f" ({info1})" if info1 and info1 != label1 else ""))
     elif s2 in ("-", ""):
-        headline = f"{'M + ' if has_m else ''}{label1} (Halbtags)"
+        headline = f"{m_prefix if has_m else ''}{label1} (Halbtags)"
         if s1 not in ("F", "-"):
             details.append(f"Vormittag: {label1}" + (f" ({info1})" if info1 and info1 != label1 else ""))
         details.append("Nachmittag: Frei")
     else:
-        headline = f"{'M + ' if has_m else ''}{label1} / {label2}"
+        headline = f"{m_prefix if has_m else ''}{label1} / {label2}"
         if s1 not in ("F", "-"):
             details.append(f"Vormittag: {label1}")
         details.append(f"Nachmittag: {label2}")
@@ -469,7 +522,7 @@ def build_monthly_roster_data(
                 my_s1, my_s2, my_has_m, my_manual = ("-", "-", False, False) if is_leitung else ("F", "-", False, False)
                 my_code = ("-" if is_leitung else "F") if roster is not None and roster.status == "READY" else "·"
             is_approved_free_wish = my_code == "F" and (day, current_profile.id) in approved_free_wish_keys
-            shift_desc = describe_shift_for_employee(my_s1, my_s2, my_has_m)
+            shift_desc = describe_shift_for_employee(my_s1, my_s2, my_has_m, global_settings)
             if current_profile.role_type != "FERIE" or mine is not None or current_profile.is_available_on(day):
                 my_days.append({
                     "date": day,

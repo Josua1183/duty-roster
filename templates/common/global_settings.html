@@ -76,6 +76,36 @@
         </div>
       </div>
     </section>
+    <details class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <summary class="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-900">Bezeichnungen anpassen (optional)</summary>
+      <div class="space-y-5 border-t border-slate-100 p-5">
+        <p class="text-xs text-slate-500">Leere Felder behalten den Standardnamen bei. Dienstkürzel und interne Solver-Codes bleiben unverändert.</p>
+        <div>
+          <h2 class="mb-3 text-sm font-semibold text-slate-800">Dienste</h2>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {% for code, field in form.task_label_fields %}
+              <div class="{% if field.errors %}form-field-error{% endif %}">
+                <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-medium text-slate-700">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="border-t border-slate-100 pt-4">
+          <h2 class="mb-3 text-sm font-semibold text-slate-800">Rollen</h2>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {% for code, field in form.role_label_fields %}
+              <div class="{% if field.errors %}form-field-error{% endif %}">
+                <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-medium text-slate-700">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </details>
     <div class="flex justify-end"><button type="submit" class="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button></div>
   </form>
 

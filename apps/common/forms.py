@@ -1,6 +1,8 @@
 from django import forms
 import re
 
+from apps.roster.services import TASK_META
+from apps.users.models import EmployeeProfile
 from .models import GlobalSettings, SchoolHoliday
 
 
@@ -33,6 +35,8 @@ class ThresholdListField(forms.CharField):
 
 
 class GlobalSettingsForm(forms.ModelForm):
+    TASK_LABELS = tuple((code, label) for code, label, _ in TASK_META)
+    ROLE_LABELS = tuple(EmployeeProfile.ROLE_CHOICES)
     kitchen_thresholds = ThresholdListField(
         label="Küchenhelfer",
         help_text="Eine Zeile pro Regel, zum Beispiel: 30 → 1 (ab 30 Gästen ein Küchenhelfer).",
@@ -43,6 +47,42 @@ class GlobalSettingsForm(forms.ModelForm):
         help_text="Eine Zeile pro Regel im Format Gäste → Helfer.",
         widget=forms.Textarea(attrs={"rows": 4, "class": "form-input font-mono"}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for code, label in self.TASK_LABELS:
+            self.fields[f"task_label_{code}"] = forms.CharField(
+                label=f"{code} – {label}", required=False, max_length=80,
+                initial=(self.instance.task_label_overrides or {}).get(code, ""),
+                widget=forms.TextInput(attrs={"class": "form-input", "placeholder": label}),
+            )
+        for code, label in self.ROLE_LABELS:
+            self.fields[f"role_label_{code}"] = forms.CharField(
+                label=f"{code} – {label}", required=False, max_length=80,
+                initial=(self.instance.role_label_overrides or {}).get(code, ""),
+                widget=forms.TextInput(attrs={"class": "form-input", "placeholder": label}),
+            )
+
+    @property
+    def task_label_fields(self):
+        return [(code, self[f"task_label_{code}"]) for code, _ in self.TASK_LABELS]
+
+    @property
+    def role_label_fields(self):
+        return [(code, self[f"role_label_{code}"]) for code, _ in self.ROLE_LABELS]
+
+    def save(self, commit=True):
+        self.instance.task_label_overrides = {
+            code: self.cleaned_data[f"task_label_{code}"].strip()
+            for code, _ in self.TASK_LABELS
+            if self.cleaned_data.get(f"task_label_{code}", "").strip()
+        }
+        self.instance.role_label_overrides = {
+            code: self.cleaned_data[f"role_label_{code}"].strip()
+            for code, _ in self.ROLE_LABELS
+            if self.cleaned_data.get(f"role_label_{code}", "").strip()
+        }
+        return super().save(commit=commit)
 
     class Meta:
         model = GlobalSettings

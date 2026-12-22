@@ -1,4 +1,5 @@
 from apps.absences.models import AbsenceRequest
+from apps.common.models import GlobalSettings
 from django.conf import settings
 from urllib.parse import urlsplit, urlunsplit
 
@@ -14,6 +15,17 @@ def site_branding(request):
         "brand_color_500": settings.BRAND_COLOR_500,
         "brand_color_600": settings.BRAND_COLOR_600,
         "brand_color_700": settings.BRAND_COLOR_700,
+    }
+
+
+def display_label_overrides(request):
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return {"task_label_overrides": {}, "role_label_overrides": {}}
+    global_settings = GlobalSettings.load()
+    return {
+        "task_label_overrides": global_settings.task_label_overrides or {},
+        "role_label_overrides": global_settings.role_label_overrides or {},
     }
 
 

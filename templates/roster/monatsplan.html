@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load display_labels %}
 {% block title %}Dienstplan {{ month_name }} {{ year }} – {{ site_name }}{% endblock %}
 {% block extra_scripts %}
 <script>
@@ -203,7 +204,7 @@
               <tr>
                 <th class="min-w-20 bg-slate-100 px-3 py-1.5 text-left font-semibold">Tag</th>
                 {% for emp in employees %}
-                  <th class="min-w-12 px-1 py-1.5 text-center font-semibold {% if emp.role_type == 'CHEF' %}bg-violet-100 text-violet-900{% elif emp.role_type == 'FEST' %}bg-blue-100 text-blue-900{% elif emp.role_type == 'PART_TIME' %}bg-cyan-100 text-cyan-900{% elif emp.role_type == 'FSJ' %}bg-emerald-100 text-emerald-900{% elif emp.role_type == 'AZUBI' %}bg-amber-100 text-amber-900{% elif emp.role_type == 'FERIE' %}bg-rose-100 text-rose-900{% elif emp.role_type == 'MINI' %}bg-slate-200 text-slate-800{% elif emp.role_type == 'ORT' %}bg-stone-100 text-stone-700{% else %}bg-slate-100 text-slate-700{% endif %}" title="{{ emp.get_role_type_display }}">{{ emp.short_name }}</th>
+                  <th class="min-w-12 px-1 py-1.5 text-center font-semibold {% if emp.role_type == 'CHEF' %}bg-violet-100 text-violet-900{% elif emp.role_type == 'FEST' %}bg-blue-100 text-blue-900{% elif emp.role_type == 'PART_TIME' %}bg-cyan-100 text-cyan-900{% elif emp.role_type == 'FSJ' %}bg-emerald-100 text-emerald-900{% elif emp.role_type == 'AZUBI' %}bg-amber-100 text-amber-900{% elif emp.role_type == 'FERIE' %}bg-rose-100 text-rose-900{% elif emp.role_type == 'MINI' %}bg-slate-200 text-slate-800{% elif emp.role_type == 'ORT' %}bg-stone-100 text-stone-700{% else %}bg-slate-100 text-slate-700{% endif %}" title="{{ emp|role_label:role_label_overrides }}">{{ emp.short_name }}</th>
                 {% endfor %}
                 <th class="bg-slate-100 px-2.5 py-2 text-center font-semibold">Gäste</th>
                 <th class="bg-slate-100 px-2.5 py-2 text-left font-semibold">Gruppe</th>

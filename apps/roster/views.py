@@ -19,13 +19,14 @@ from apps.absences.forms import AbsenceForm, EmployeeAbsenceForm
 from apps.absences.models import AbsenceRequest, OpenShiftGap, WishBlock
 from apps.absences.services import close_roster_gaps, close_sick_leave_gaps, cleanup_orphaned_open_gaps, sync_manual_absence_from_roster, sync_manual_sick_leave
 from apps.bookings.models import Booking
+from apps.common.models import GlobalSettings
 from apps.common.services.solver_service import berechne_monatsplan_in_db, ermittle_tages_bedarfe
 from apps.common.context_processors import is_simple_mode_user
 from apps.users.models import EmployeeProfile
 from .models import DailyShiftAssignment, MonthlyRoster
 from .services import (
-    GERMAN_MONTHS, SLOT1_CHOICES, SLOT2_CHOICES, VALID_SLOT_CODES,
-    build_monthly_roster_data, compute_uncovered_for_day, get_shift_style,
+    GERMAN_MONTHS, VALID_SLOT_CODES, build_monthly_roster_data,
+    compute_uncovered_for_day, get_slot_choices, get_shift_style, get_task_legend,
 )
 
 logger = logging.getLogger(__name__)
@@ -136,14 +137,16 @@ def monatsplan_ansicht(request, year: int, month: int):
             initial={"start_date": first_day.isoformat(), "end_date": first_day.isoformat()},
         )
 
+    global_settings = GlobalSettings.load()
+    slot1_choices, slot2_choices = get_slot_choices(global_settings)
     context = {
         "year": year, "month": month, "month_name": GERMAN_MONTHS[month],
         "is_ferie": is_ferie, "no_ferie_assignment": no_ferie_assignment,
         "prev_year": prev_year, "prev_month": prev_month, "prev_month_name": GERMAN_MONTHS[prev_month],
         "next_year": next_year, "next_month": next_month, "next_month_name": GERMAN_MONTHS[next_month],
         "roster": roster, "is_visible": is_visible, "view_mode": view_mode,
-        "current_profile": current_profile, "slot1_choices": SLOT1_CHOICES,
-        "slot2_choices": SLOT2_CHOICES,
+        "current_profile": current_profile, "slot1_choices": slot1_choices,
+        "slot2_choices": slot2_choices, "task_legend": get_task_legend(global_settings),
         "month_absences": month_absences,
         "absence_quick_form": absence_quick_form,
         "wish_blocks": WishBlock.objects.filter(end_date__gte=today),

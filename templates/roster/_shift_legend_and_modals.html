@@ -1,19 +1,8 @@
 <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
   <h3 class="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Legende der Schichtfarben</h3>
   <div class="flex flex-wrap gap-2 text-xs">
-    <span class="rounded-md bg-pink-600 px-2.5 py-1 font-semibold text-white">M = Mitarbeiterfrühstück (06:45)</span>
-    <span class="rounded-md bg-red-600 px-2.5 py-1 font-semibold text-white">KL = Küchenleitung</span>
-    <span class="rounded-md bg-lime-300 px-2.5 py-1 font-semibold text-slate-900">K = Küche</span>
-    <span class="rounded-md bg-blue-600 px-2.5 py-1 font-semibold text-white">FD = Frühdienst</span>
-    <span class="rounded-md bg-purple-600 px-2.5 py-1 font-semibold text-white">S = Spüler</span>
-    <span class="rounded-md bg-cyan-300 px-2.5 py-1 font-semibold text-slate-900">H / HR / HL = Hausdienst</span>
-    <span class="rounded-md bg-yellow-300 px-2.5 py-1 font-semibold text-slate-900">P = Projekt / Hausmeister</span>
-    <span class="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white">A = Auswärts arbeiten</span>
-    <span class="rounded-md bg-green-600 px-2.5 py-1 font-semibold text-white">P (Azubi) = Projekt (Ausbildung)</span>
-    <span class="rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 ring-1 ring-inset ring-slate-300">W / B = Wäsche / Büro</span>
-    <span class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-bold text-red-600">U / kr = Urlaub / Krank</span>
+    {% for item in task_legend %}<span class="rounded-md px-2.5 py-1 font-semibold {{ item.style_classes }}">{{ item.code }} = {{ item.label }}</span>{% endfor %}
     <span class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-bold text-red-600">F (rot) = genehmigter Freiwunsch</span>
-    <span class="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">F (grau) = Frei · SC = Schule · - = kein Dienst</span>
     <span class="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-800">✎ = Manuell bearbeitet</span>
   </div>
 </div>

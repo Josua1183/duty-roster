@@ -20,7 +20,7 @@ import re
 from apps.common.captcha import verify_cap_token
 from apps.common.context_processors import is_simple_mode_user
 from apps.common.htmx import drawer_redirect_response, is_drawer_request
-from apps.common.models import PushSubscription
+from apps.common.models import GlobalSettings, PushSubscription
 from .forms import AvailabilityPeriodsForm, EmployeeForm, ProfileNotificationForm, SKILL_CODES, StaffAvailabilityPeriodForm, WeeklyHoursChangeForm
 from .models import CustomUser, EmployeeProfile, WeeklyHoursChange
 
@@ -86,6 +86,7 @@ def home_view(request):
     cleanup_orphaned_open_gaps()
     today = timezone.localdate()
     profile = getattr(request.user, "profile", None)
+    global_settings = GlobalSettings.load()
 
     upcoming_shifts = []
     if profile is not None:
@@ -117,7 +118,7 @@ def home_view(request):
             ):
                 shifts = []
             for shift in shifts:
-                desc = describe_shift_for_employee(shift.slot1, shift.slot2, shift.has_m)
+                desc = describe_shift_for_employee(shift.slot1, shift.slot2, shift.has_m, global_settings)
                 upcoming_shifts.append({
                     "date": shift.date,
                     "display_code": shift.display_code,

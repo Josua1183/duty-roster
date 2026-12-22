@@ -60,6 +60,7 @@ class GlobalSettingsTests(TestCase):
             "office_enabled": "on", "office_weekday": "1",
             "laundry_enabled": "on", "laundry_weekday": "1",
             "house_round_enabled": "on", "staff_breakfast_enabled": "on",
+            "task_label_P": "Garten", "role_label_FSJ": "Jahrespraktikant",
         }, follow=True)
 
         self.assertEqual(response.status_code, 200)
@@ -73,6 +74,8 @@ class GlobalSettingsTests(TestCase):
         self.assertEqual(settings_object.kitchen_thresholds, [[30, 1], [60, 2], [120, 3], [180, 4], [250, 5]])
         self.assertEqual(settings_object.office_weekday, 1)
         self.assertTrue(settings_object.laundry_enabled)
+        self.assertEqual(settings_object.task_label_overrides, {"P": "Garten"})
+        self.assertEqual(settings_object.role_label_overrides, {"FSJ": "Jahrespraktikant"})
 
         self.client.force_login(self.worker)
         denied = self.client.get(url)
@@ -153,6 +156,35 @@ class ConfigurableSolverDemandTests(TestCase):
         demand = {"M": 1, "Hausrunde": 1, "B_wochentag": 1, "W_Azubi": 1}
 
         self.assertEqual(compute_uncovered_for_day(demand, [], settings_object), [])
+
+
+class DisplayLabelOverrideTests(TestCase):
+    def test_service_and_role_labels_can_be_overridden_without_changing_codes(self):
+        from apps.common.display_labels import role_display_label
+        from apps.roster.services import describe_shift_for_employee, get_task_meta
+        from apps.users.forms import EmployeeForm
+
+        settings_object = GlobalSettings.load()
+        settings_object.task_label_overrides = {"P": "Garten"}
+        settings_object.role_label_overrides = {"FSJ": "Jahrespraktikant"}
+        settings_object.save()
+
+        self.assertIn(("P", "Garten", ""), get_task_meta(settings_object))
+        self.assertEqual(describe_shift_for_employee("P", "P", False, settings_object)["headline"], "Garten")
+        self.assertFalse(any(
+            "Projektzeit" in detail
+            for detail in describe_shift_for_employee("P", "P", False, settings_object)["details"]
+        ))
+        self.assertEqual(role_display_label("FSJ", "FSJ / BFD (100% Vollzeit)", settings_object), "Jahrespraktikant")
+
+        form = EmployeeForm()
+        self.assertIn(("P", "P – Garten"), form.fields["skills"].choices)
+        self.assertIn(("FSJ", "Jahrespraktikant"), form.fields["role_type"].choices)
+
+    def test_empty_overrides_keep_the_default_task_label(self):
+        from apps.roster.services import get_task_meta
+
+        self.assertIn(("P", "Projekt / Hausmeister", "Projektzeit / Hausmeister"), get_task_meta())
 
 
 class SolverEmployeeAvailabilityTests(TestCase):

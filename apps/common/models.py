@@ -83,6 +83,8 @@ class GlobalSettings(models.Model):
     laundry_weekday = models.PositiveSmallIntegerField("Wäsche-Wochentag", choices=WEEKDAY_CHOICES, default=1)
     house_round_enabled = models.BooleanField("Hausrunde (HR) planen", default=True)
     staff_breakfast_enabled = models.BooleanField("Mitarbeiterfrühstück (M) planen", default=True)
+    task_label_overrides = models.JSONField("Dienst-Bezeichnungen", default=dict, blank=True)
+    role_label_overrides = models.JSONField("Rollen-Bezeichnungen", default=dict, blank=True)
 
     @classmethod
     def load(cls):

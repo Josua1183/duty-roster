@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load sorting %}
+{% load sorting display_labels %}
 {% block title %}Arbeitszeiten – {{ site_name }}{% endblock %}
 {% block content %}
 <main class="mx-auto max-w-7xl px-4 py-6 sm:py-8">
@@ -52,7 +52,7 @@
               {% url 'employee_time_detail' item.employee.pk as employee_url %}
               <tr class="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50 {% if selected_employee and selected_employee.pk == item.employee.pk %}bg-primary-50/70{% endif %}">
                 <td class="whitespace-nowrap px-4 py-3 font-semibold"><a class="block text-slate-950" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}">{{ item.employee.short_name }}</a></td>
-                <td class="whitespace-nowrap px-4 py-3"><a class="block" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ item.employee.get_role_type_display }}</span></a></td>
+                <td class="whitespace-nowrap px-4 py-3"><a class="block" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ item.employee|role_label:role_label_overrides }}</span></a></td>
                 <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-slate-600"><a class="block" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}">{% if item.target != None %}{{ item.target|floatformat:2 }} h{% else %}—{% endif %}</a></td>
                 <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-slate-900"><a class="block" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}">{{ item.hours|floatformat:2 }} h</a></td>
                 <td class="whitespace-nowrap px-4 py-3 text-right"><a class="block" href="{{ employee_url }}?year={{ year }}&amp;month={{ month }}">{% if item.balance != None %}<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold tabular-nums {% if item.balance >= 0 %}bg-emerald-100 text-emerald-800{% else %}bg-rose-100 text-rose-800{% endif %}">{% if item.balance >= 0 %}+{% endif %}{{ item.balance|floatformat:2 }} h</span>{% else %}—{% endif %}</a></td>
