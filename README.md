@@ -6,6 +6,8 @@ DutyRoster hilft Vereinen, Gästehäusern und Freizeithäusern bei Dienstplanung
 
 **Kostenlos & Open Source (MIT) – lass gerne einen ⭐ Star da!**
 
+![Automatischer Monatsdienstplan in DutyRoster](docs/screenshots/01-dienstplan.png)
+
 ## Funktionen
 
 - Automatische Dienstplanung mit OR-Tools und Unterstützung für Monatsübergänge
@@ -16,6 +18,19 @@ DutyRoster hilft Vereinen, Gästehäusern und Freizeithäusern bei Dienstplanung
 - KI-gestützter Import von Belegungsinformationen
 - Jahresplan für Gruppenbuchungen und wiederverwendbares Gruppenwissen mit Aufenthaltshistorie
 - Abwesenheits- und Urlaubsverwaltung, E-Mail-Benachrichtigungen und Verwaltungsoberfläche
+
+## Screenshots
+
+### Mitarbeiter-Verwaltung (Slide-Over Drawer mit 3 Tabs & Präferenzen)
+![Mitarbeiter bearbeiten im Slide-Over Drawer](docs/screenshots/02-mitarbeiter-drawer.png)
+
+### Einfache Handy-Ansicht (PWA mit 1-Klick-Stempeluhr)
+<p align="center">
+  <img src="docs/screenshots/03-handy-ansicht.png" alt="Einfache Handy-Ansicht in DutyRoster" width="320">
+</p>
+
+### Arbeitszeiten & 12-Monats-Jahresübersicht
+![Arbeitszeiten und 12-Monats-Jahresübersicht](docs/screenshots/04-arbeitszeiten-jahr.png)
 
 ## Schnellstart mit Docker Compose
 
@@ -50,10 +65,6 @@ Rufe <http://127.0.0.1:8002> auf und verwende die Demo-Zugangsdaten aus `.env`. 
 Alle Installationswerte stehen kommentiert in `.env.example`. `SITE_NAME`, `SITE_SUBTITLE`, `ORG_NAME`, Datenschutzkontakt, Hosting-Hinweis und Impressums-URL lassen sich dort anpassen; ein leerer `IMPRINT_URL` blendet den Impressumslink aus. Das neutrale Teal-Theme verwendet `BRAND_COLOR_500`, `BRAND_COLOR_600` und `BRAND_COLOR_700` als sechsstellige HEX-Werte (zum Beispiel `#14b8a6`, `#0d9488` und `#0f766e`). Trage für die Vereinsfarbe jeweils einen eigenen HEX-Wert ein.
 
 Die Datenschutzseite ist eine allgemeine Vorlage und keine Rechtsberatung. **Vor Produktiveinsatz an die eigene Organisation anpassen!** Ergänze insbesondere Verantwortliche, Kontakt, Hosting, Aufbewahrungsfristen und tatsächlich aktivierte Dienste.
-
-## Screenshots
-
-Platzhalter und Hinweise für Projekt-Screenshots liegen in [`docs/screenshots/`](docs/screenshots/).
 
 ## Tests und Checks
 
