@@ -1,0 +1,90 @@
+<div class="space-y-4">
+  <div class="grid grid-cols-3 border-b border-slate-200" role="tablist" aria-label="Mitarbeiterdaten">
+    <button id="employee-tab-assignment-button" type="button" role="tab" aria-controls="employee-tab-assignment" data-employee-tab="assignment" class="flex min-h-12 items-center justify-center gap-1 border-b-2 px-2 py-2 text-center text-xs font-semibold sm:text-sm {% if employee_active_tab == 'assignment' %}border-primary-600 text-primary-800{% else %}border-transparent text-slate-600 hover:bg-slate-50{% endif %}" aria-selected="{% if employee_active_tab == 'assignment' %}true{% else %}false{% endif %}" tabindex="{% if employee_active_tab == 'assignment' %}0{% else %}-1{% endif %}">
+      Einsatz &amp; Fähigkeiten{% if 'assignment' in employee_tabs_with_errors %}<span class="h-2 w-2 rounded-full bg-red-600" aria-hidden="true"></span><span class="sr-only">Fehler</span>{% endif %}
+    </button>
+    <button id="employee-tab-work-button" type="button" role="tab" aria-controls="employee-tab-work" data-employee-tab="work" class="flex min-h-12 items-center justify-center gap-1 border-b-2 px-2 py-2 text-center text-xs font-semibold sm:text-sm {% if employee_active_tab == 'work' %}border-primary-600 text-primary-800{% else %}border-transparent text-slate-600 hover:bg-slate-50{% endif %}" aria-selected="{% if employee_active_tab == 'work' %}true{% else %}false{% endif %}" tabindex="{% if employee_active_tab == 'work' %}0{% else %}-1{% endif %}">
+      Arbeitszeit &amp; Limits{% if 'work' in employee_tabs_with_errors %}<span class="h-2 w-2 rounded-full bg-red-600" aria-hidden="true"></span><span class="sr-only">Fehler</span>{% endif %}
+    </button>
+    <button id="employee-tab-account-button" type="button" role="tab" aria-controls="employee-tab-account" data-employee-tab="account" class="flex min-h-12 items-center justify-center gap-1 border-b-2 px-2 py-2 text-center text-xs font-semibold sm:text-sm {% if employee_active_tab == 'account' %}border-primary-600 text-primary-800{% else %}border-transparent text-slate-600 hover:bg-slate-50{% endif %}" aria-selected="{% if employee_active_tab == 'account' %}true{% else %}false{% endif %}" tabindex="{% if employee_active_tab == 'account' %}0{% else %}-1{% endif %}">
+      Konto &amp; Stammdaten{% if 'account' in employee_tabs_with_errors %}<span class="h-2 w-2 rounded-full bg-red-600" aria-hidden="true"></span><span class="sr-only">Fehler</span>{% endif %}
+    </button>
+  </div>
+
+  <section id="employee-tab-assignment" role="tabpanel" aria-labelledby="employee-tab-assignment-button" data-employee-tab-panel="assignment" tabindex="0" class="space-y-5"{% if employee_active_tab != 'assignment' %} hidden{% endif %}>
+    <div>
+      <h2 class="text-sm font-semibold text-slate-900">Fähigkeiten &amp; Aufgaben-Präferenzen</h2>
+      <p class="mt-1 text-xs text-slate-500">Wähle passende Dienste und gib direkt daneben die gewünschte Gewichtung an.</p>
+    </div>
+    <div class="{% if form.skills.errors or form.preferences.errors %}form-field-error{% endif %}">
+      <div class="divide-y divide-slate-100">
+        {% for choice in form.skills %}
+          <div data-skill-row class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2.5">
+            <label class="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 sm:text-sm">
+              {{ choice.tag }}
+              <span class="min-w-0">{{ choice.choice_label }}</span>
+            </label>
+            <div data-skill-preference-pills role="radiogroup" aria-label="Präferenz für {{ choice.choice_label }}" class="gap-1" hidden></div>
+          </div>
+        {% endfor %}
+      </div>
+      {% if form.skills.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.skills.help_text }}</p>{% endif %}
+      {% for error in form.skills.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      {% for error in form.preferences.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="grid gap-2 sm:grid-cols-3">
+      <div class="{% if form.can_m.errors %}form-field-error{% endif %}">
+        <label class="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-800">{{ form.can_m }}<span>{{ form.can_m.label }}</span></label>
+        {% for error in form.can_m.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="{% if form.only_half_day.errors %}form-field-error{% endif %}">
+        <label class="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-800">{{ form.only_half_day }}<span>{{ form.only_half_day.label }}</span></label>
+        {% for error in form.only_half_day.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="{% if form.simple_mode.errors %}form-field-error{% endif %}">
+        <label class="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-800">{{ form.simple_mode }}<span>{{ form.simple_mode.label }}</span></label>
+        {% for error in form.simple_mode.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      </div>
+    </div>
+
+    <section class="space-y-3 border-t border-slate-200 pt-4">
+      <div><h3 class="text-sm font-semibold text-slate-900">Erlaubte Wochentage</h3><p class="mt-1 text-xs text-slate-500">An welchen Tagen darf die Person eingeplant werden?</p></div>
+      <div class="{% if form.allowed_weekdays.errors %}form-field-error{% endif %}">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {% for choice in form.allowed_weekdays %}<label class="flex cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-2 py-2 text-xs font-medium text-slate-700">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>{% endfor %}
+        </div>
+        {% if form.allowed_weekdays.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.allowed_weekdays.help_text }}</p>{% endif %}
+        {% for error in form.allowed_weekdays.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+      </div>
+    </section>
+
+    <section id="slot-preferences-section" class="space-y-2 border-t border-slate-200 pt-4{% if form.slot_preferences.errors %} form-field-error{% endif %}">
+      <div><h3 class="text-sm font-semibold text-slate-900">Regelmäßige Sperrwünsche (weich)</h3><p class="mt-1 text-xs text-slate-500">Möglichst freihalten; bei Bedarf kann der Dienstplan dich trotzdem einteilen.</p></div>
+      <div id="slot-preferences-list" class="space-y-2"></div>
+      <button type="button" id="add-slot-preference" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">+ Termin hinzufügen</button>
+      {% for error in form.slot_preferences.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+    </section>
+
+    <section id="availability-section" class="space-y-2 border-t border-slate-200 pt-4{% if form.availability_periods.errors %} form-field-error{% endif %}" data-has-error="{% if form.availability_periods.errors %}true{% else %}false{% endif %}"{% if form.role_type.value != 'FERIE' and not form.availability_periods.errors %} hidden{% endif %}>
+      <div><h3 class="text-sm font-semibold text-slate-900">Verfügbarkeitszeiträume</h3><p class="mt-1 text-xs text-slate-500">Zeiträume, in denen die Person als Ferienhelfer eingeplant werden kann.</p></div>
+      <div id="availability-periods" class="space-y-2"></div>
+      <details id="past-availability-toggle" class="text-xs text-slate-600" hidden><summary class="cursor-pointer">Vergangene Zeiträume anzeigen (<span id="past-availability-count">0</span>)</summary><div id="past-availability-periods" class="mt-2 space-y-2"></div></details>
+      <button type="button" id="add-availability-period" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">+ Zeitraum hinzufügen</button>
+      {% for error in form.availability_periods.errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+    </section>
+  </section>
+
+  <section id="employee-tab-work" role="tabpanel" aria-labelledby="employee-tab-work-button" data-employee-tab-panel="work" tabindex="0" class="space-y-5"{% if employee_active_tab != 'work' %} hidden{% endif %}>
+    <div><h2 class="text-sm font-semibold text-slate-900">Arbeitszeit &amp; Limits</h2><p class="mt-1 text-xs text-slate-500">Sollwerte und zeitliche Einsatzgrenzen.</p></div>
+    {% include "users/_employee_work_fields.html" %}
+  </section>
+
+  <section id="employee-tab-account" role="tabpanel" aria-labelledby="employee-tab-account-button" data-employee-tab-panel="account" tabindex="0" class="space-y-4"{% if employee_active_tab != 'account' %} hidden{% endif %}>
+    <div><h2 class="text-sm font-semibold text-slate-900">Konto &amp; Stammdaten</h2><p class="mt-1 text-xs text-slate-500">Name, Kontaktdaten, Rolle und Verwaltungsrechte.</p></div>
+    {% include "users/_employee_master_fields.html" %}
+  </section>
+
+  <div hidden>{{ form.availability_periods }}{{ form.preferences }}{{ form.weekly_hours_changes }}{{ form.slot_preferences }}</div>
+  {{ form.availability_periods.value|json_script:"availability-periods-initial" }}{{ form.preferences.value|json_script:"preferences-initial" }}{{ form.slot_preferences.value|json_script:"slot-preferences-initial" }}
+</div>

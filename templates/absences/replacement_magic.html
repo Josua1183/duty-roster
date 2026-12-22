@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Ersatzanfrage – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-xl px-4 py-12">
+  <section class="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wider text-primary-700">{{ site_name }}</p>
+    <h1 class="mt-2 text-2xl font-bold text-slate-950">Ersatzanfrage</h1>
+    {% if accepted %}<p class="mt-5 rounded-xl bg-emerald-50 p-4 text-emerald-900">Danke, du übernimmst die Schicht!</p>
+    {% elif declined %}<p class="mt-5 rounded-xl bg-slate-50 p-4 text-slate-700">Danke für deine Rückmeldung.</p>
+    {% elif not is_open %}<p class="mt-5 rounded-xl bg-primary-50 p-4 text-primary-900">Vielen Dank für deine Bereitschaft – dieser Einsatz wurde bereits von jemand anderem übernommen.</p>
+    {% else %}
+      <p class="mt-5 text-slate-700">Kannst du am <strong>{{ replacement.gap.date|date:"l, d.m.Y" }}</strong> den Dienst <strong>{{ replacement.gap.display_shift }}</strong> übernehmen?</p>
+      {% if replacement.gap.source_type == "KR" %}<p class="mt-2 text-sm text-slate-500">Es ist kurzfristig eine Krankheitslücke entstanden.</p>{% else %}<p class="mt-2 text-sm text-slate-500">Diese Schicht ist im Dienstplan noch unbesetzt.</p>{% endif %}
+      <div class="mt-6 flex flex-wrap gap-3">
+        <form method="post" action="{% url 'replacement_magic' replacement.token %}">{% csrf_token %}<button name="action" value="accept" class="rounded-xl bg-primary-600 px-5 py-3 font-semibold text-white hover:bg-primary-700">✓ Ja, ich übernehme</button></form>
+        <form method="post" action="{% url 'replacement_magic' replacement.token %}">{% csrf_token %}<button name="action" value="decline" class="rounded-xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 hover:bg-slate-50">✕ Kann leider nicht</button></form>
+      </div>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

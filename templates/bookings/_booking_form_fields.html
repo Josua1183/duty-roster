@@ -1,0 +1,40 @@
+<div data-drawer-title="{% if is_create %}Buchung anlegen{% else %}Buchung bearbeiten{% endif %}">
+  <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <div><p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Planung</p>{% if not drawer_mode %}<h1 class="mt-1 text-xl font-bold text-slate-950">{% if is_create %}Buchung anlegen{% else %}Buchung bearbeiten{% endif %}</h1>{% endif %}<p class="mt-1 text-sm text-slate-500">Aufenthalt, Gäste und An-/Abreiseangaben.</p></div>
+    <form id="booking-form" method="post" {% if drawer_mode %}action="{{ request.get_full_path }}" hx-post="{{ request.get_full_path }}" hx-target="#drawer-content" hx-swap="innerHTML" hx-boost="false" data-drawer-form{% endif %} data-recommendation-url="{% url 'group_recommendation' %}" class="app-form space-y-5">
+      {% csrf_token %}
+      {% if form.errors or form.non_field_errors or links_formset.total_error_count %}<div data-form-error-banner class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">Bitte prüfe die markierten Felder.</div>{% endif %}
+      {% if form.non_field_errors %}<div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+        <div><h2 class="text-sm font-semibold text-slate-900">Buchungsdaten</h2><p class="mt-1 text-xs text-slate-500">Gruppe, Zeitraum und Verpflegung kompakt zusammengefasst.</p></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% for field in form %}
+            <div class="{% if field.errors %}form-field-error{% endif %} {% if field.name == 'info_text' or field.name == 'use_historical_recommendation' %}sm:col-span-2{% endif %}">
+              {% if field.name == 'use_historical_recommendation' %}<label class="flex items-center gap-2 text-sm font-medium text-slate-700">{{ field }}<span>{{ field.label }}</span></label>
+              {% else %}<label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label }}</label>{{ field }}{% endif %}
+              {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        <div id="recommendation" class="hidden rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800"></div>
+      </section>
+      <section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div><h2 class="text-sm font-semibold text-slate-900">Verknüpfte Dateien &amp; Links</h2><p class="mt-1 text-xs text-slate-500">Hinterlege wichtige Dokumente oder Webseiten zur Buchung.</p></div>
+        {{ links_formset.management_form }}
+        <div id="booking-links" class="space-y-3">
+          {% for linkform in links_formset %}
+            <div class="booking-link-row grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-[1fr_2fr_auto]">
+              {% for hidden in linkform.hidden_fields %}{{ hidden }}{% endfor %}
+              <div class="{% if linkform.title.errors %}form-field-error{% endif %}"><label for="{{ linkform.title.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-700">Titel</label>{{ linkform.title }}{% for error in linkform.title.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</div>
+              <div class="{% if linkform.url.errors %}form-field-error{% endif %}"><label for="{{ linkform.url.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-700">URL</label>{{ linkform.url }}{% for error in linkform.url.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</div>
+              <div class="flex items-center gap-2"><span class="hidden">{{ linkform.DELETE }}</span><button type="button" class="remove-booking-link rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100" aria-label="Link entfernen" title="Link entfernen">Entfernen</button></div>
+            </div>
+          {% endfor %}
+        </div>
+        {% for error in links_formset.non_form_errors %}<p class="text-xs text-red-600">{{ error }}</p>{% endfor %}
+        <button type="button" id="add-booking-link" class="rounded-lg border border-primary-200 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50">+ Link hinzufügen</button>
+      </section>
+      {% if not drawer_mode %}<div class="flex justify-end gap-2"><a href="{% url 'booking_list' %}" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Abbrechen</a><button type="submit" class="rounded-xl bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button></div>{% endif %}
+    </form>
+  </section>
+</div>

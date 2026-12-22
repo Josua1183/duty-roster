@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">DutyRoster</title>
+  <rect width="64" height="64" rx="14" fill="#0d9488"/>
+  <path d="M13 29 32 14l19 15v23H13z" fill="#fff"/>
+  <path d="M24 52V37h16v15M20 30h24" fill="none" stroke="#0f766e" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <path d="M28 22h8m-4-4v8" fill="none" stroke="#0d9488" stroke-linecap="round" stroke-width="2.5"/>
+</svg>

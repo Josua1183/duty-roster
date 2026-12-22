@@ -1,0 +1,16 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+<p style="margin:0 0 16px;">
+  Willkommen im Team! Für dich wurde ein Account bei {{ org_name|default:"Dein Verein / Gästehaus" }} angelegt.
+</p>
+<p style="margin:0 0 16px;">
+  Klicke auf den Button unten, um dein eigenes Passwort festzulegen und deinen Account zu aktivieren:
+</p>
+
+{% include "emails/_cta.html" with cta_link=invite_url cta_label="Passwort festlegen & Account aktivieren" %}
+
+<p style="margin:16px 0 0;font-size:14px;color:#6b7280;">
+  Der Einladungslink ist 3 Tage gültig. Falls der Link abgelaufen ist, kann dir die Leitung jederzeit eine neue Einladung zusenden.
+</p>
+{% endblock %}

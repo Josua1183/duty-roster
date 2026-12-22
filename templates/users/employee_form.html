@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Mitarbeiter anlegen{% else %}Mitarbeiter bearbeiten{% endif %} – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+  <div class="flex flex-wrap items-center gap-2 text-sm font-medium text-primary-700">
+    <a href="{% url 'employee_list' %}" class="hover:text-primary-900">← Teamübersicht</a>
+    {% if not is_create %}
+      <span class="text-slate-300">/</span>
+      <a href="{% url 'employee_detail' employee.pk %}" class="hover:text-primary-900">{{ employee.short_name }} (Mitarbeiter-Akte)</a>
+    {% endif %}
+  </div>
+  <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Team</p>
+    <h1 class="mb-6 mt-0.5 text-2xl font-bold text-slate-950">{% if is_create %}Neuen Mitarbeiter anlegen{% else %}{{ employee.short_name }} bearbeiten{% endif %}</h1>
+    {% if not is_create and not employee.is_verified %}
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+        <div>
+          <p class="text-sm font-semibold text-amber-900">Account noch nicht verifiziert</p>
+          <p class="text-xs text-amber-800">{% if employee.invitation_sent_at %}Zuletzt eingeladen am {{ employee.invitation_sent_at|date:"d.m.Y H:i" }}.{% else %}Es wurde noch keine Einladung versendet.{% endif %}</p>
+        </div>
+        <form method="post" action="{% url 'employee_resend_invitation' employee.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100">{% if employee.invitation_sent_at %}Einladung erneut senden{% else %}Einladung senden{% endif %}</button>
+        </form>
+      </div>
+    {% endif %}
+    <form id="employee-form" method="post" novalidate data-initial-tab="{{ employee_active_tab }}" class="app-form space-y-4">
+      {% csrf_token %}
+      {% if form.errors or form.non_field_errors %}<div data-form-error-banner class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">Bitte prüfe die markierten Felder.</div>{% endif %}
+      {% for error in form.non_field_errors %}
+        <p class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+      {% endfor %}
+      {% include "users/_employee_form_tabs.html" %}
+      <div class="flex justify-end gap-2 pt-2">
+        <a href="{% if not is_create %}{% url 'employee_detail' employee.pk %}{% else %}{% url 'employee_list' %}{% endif %}" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Abbrechen</a>
+        <button type="submit" class="rounded-xl bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button>
+      </div>
+    </form>
+    {% if not is_create %}
+      <div class="mt-5 border-t border-slate-200 pt-4">
+        {% if can_be_deleted %}
+          <form method="post" action="{% url 'employee_delete' employee.pk %}" onsubmit="return confirm('Soll {{ employee.short_name|escapejs }} endgültig gelöscht werden? Diese Aktion kann nicht rückgängig gemacht werden.');">
+            {% csrf_token %}
+            <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Endgültig löschen</button>
+          </form>
+        {% else %}
+          <p class="text-sm text-amber-800">Mitarbeiter hat bereits Schichten, Zeiten oder Abwesenheiten – bitte stattdessen ‚Deaktivieren‘, um die Historie zu schützen.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

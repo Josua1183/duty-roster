@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Meine Anwesenheit – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Ferienhelfer</p>
+    <h1 class="mt-1 text-2xl font-bold text-slate-950">Wann bist du da?</h1>
+    <p class="mt-2 text-sm text-slate-600">Trage die Zeiträume ein, in denen du kommen kannst. Nur innerhalb dieser Zeiträume wirst du im Dienstplan berücksichtigt.</p>
+        <form method="post" class="app-form mt-6 space-y-4">
+      {% csrf_token %}{{ form.availability_periods }}
+      <div id="availability-periods" class="space-y-3"></div>
+      {% if past_periods %}<details class="text-sm"><summary class="cursor-pointer text-slate-600">Vergangene Zeiträume anzeigen ({{ past_periods|length }})</summary><div class="mt-2 space-y-2">{% for period in past_periods %}<div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-500">{{ period.start }} – {{ period.end }} <span class="text-xs">(schreibgeschützt)</span></div>{% endfor %}</div></details>{% endif %}
+      {{ past_periods|json_script:"past-availability-periods" }}
+      {% for error in form.availability_periods.errors %}<p class="text-sm text-red-600">{{ error }}</p>{% endfor %}
+      <button type="button" id="add-period" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">+ Zeitraum hinzufügen</button>
+      <div class="flex justify-end gap-2 pt-2"><a href="{% url 'home' %}" class="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700">Zurück</a><button class="rounded-xl bg-primary-600 px-5 py-2 text-sm font-semibold text-white">Anwesenheit speichern</button></div>
+    </form>
+  </div>
+</main>
+<script>
+(() => {
+  window.initAvailabilityPeriods = (root = document) => {
+  const form = root.querySelector?.('form.app-form') || document.querySelector('form.app-form');
+  if (!form || form.dataset.initialized === '1') return;
+  form.dataset.initialized = '1';
+  const list = form.querySelector('#availability-periods');
+  const hidden = form.querySelector('#id_availability_periods');
+  let initial = [];
+  try { initial = JSON.parse(hidden.value || '[]'); } catch (_) {}
+  const past = JSON.parse(form.querySelector('#past-availability-periods')?.textContent || '[]');
+  function sync() {
+    hidden.value = JSON.stringify([...past, ...Array.from(list.children).map(row => ({start: row.querySelector('.period-start').value, end: row.querySelector('.period-end').value})).filter(p => p.start && p.end)]);
+  }
+  function addPeriod(period = {}) {
+    const row = document.createElement('div');
+    row.className = 'flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-3';
+    row.innerHTML = '<label class="min-w-36 flex-1 text-sm text-slate-700">Von<input type="date" class="form-input period-start"></label><label class="min-w-36 flex-1 text-sm text-slate-700">Bis<input type="date" class="form-input period-end"></label><button type="button" class="remove-period rounded-lg px-3 py-2 text-sm text-red-700">Entfernen</button>';
+    row.querySelector('.period-start').value = period.start || '';
+    row.querySelector('.period-end').value = period.end || '';
+    row.querySelectorAll('input').forEach(input => input.addEventListener('change', sync));
+    row.querySelector('.remove-period').addEventListener('click', () => { row.remove(); sync(); });
+    list.appendChild(row);
+  }
+  initial = initial.filter(period => period.end >= new Date().toISOString().slice(0, 10));
+  initial.forEach(addPeriod);
+  if (!initial.length) addPeriod();
+  form.querySelector('#add-period').addEventListener('click', () => addPeriod());
+  form.addEventListener('submit', sync);
+  };
+  window.initAvailabilityPeriods(document);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+<div data-drawer-title="{% if is_create %}Mitarbeiter anlegen{% else %}{{ employee.short_name }} bearbeiten{% endif %}" class="space-y-4">
+  {% if not is_create and not employee.is_verified %}
+    <div class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Account noch nicht verifiziert. {% if employee.invitation_sent_at %}Zuletzt eingeladen am {{ employee.invitation_sent_at|date:"d.m.Y H:i" }}.{% else %}Es wurde noch keine Einladung versendet.{% endif %}
+      <form method="post" action="{% url 'employee_resend_invitation' employee.pk %}" hx-boost="false" class="mt-2">{% csrf_token %}<button type="submit" class="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100">{% if employee.invitation_sent_at %}Einladung erneut senden{% else %}Einladung senden{% endif %}</button></form>
+    </div>
+  {% endif %}
+  <form id="employee-form" method="post" action="{{ request.get_full_path }}" hx-post="{{ request.get_full_path }}" hx-target="#drawer-content" hx-swap="innerHTML" hx-boost="false" novalidate data-initial-tab="{{ employee_active_tab }}" data-drawer-form class="app-form space-y-4">
+    {% csrf_token %}
+    {% if form.errors or form.non_field_errors %}<div data-form-error-banner class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">Bitte prüfe die markierten Felder.</div>{% endif %}
+    {% for error in form.non_field_errors %}<p class="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{{ error }}</p>{% endfor %}
+    {% include "users/_employee_form_tabs.html" %}
+  </form>
+  {% if not is_create and can_be_deleted %}<form method="post" action="{% url 'employee_delete' employee.pk %}" hx-boost="false" class="mt-2" onsubmit="return confirm('Soll {{ employee.short_name|escapejs }} endgültig gelöscht werden? Diese Aktion kann nicht rückgängig gemacht werden.');">{% csrf_token %}<button type="submit" class="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">Mitarbeiter endgültig löschen</button></form>{% endif %}
+</div>

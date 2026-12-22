@@ -1,0 +1,5 @@
+<span id="{{ badge_id }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if user.is_staff and pending_absences_count %}
+    <span class="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">{{ pending_absences_count }}</span>
+  {% endif %}
+</span>

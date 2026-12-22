@@ -1,0 +1,94 @@
+<div id="timekeeping-summary"{% if oob %} hx-swap-oob="true"{% endif %} class="contents">
+  <section class="lg:col-span-7" aria-label="Monatskennzahlen">
+    <div class="grid h-full grid-cols-1 gap-4 sm:grid-cols-2">
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-sm font-semibold text-slate-500">Monat Ist inkl. Gutschrift</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-slate-950">{{ month_summary_data.worked|floatformat:2 }} h</p>
+        <p class="mt-1 text-xs text-slate-500">{{ month_summary_data.stamped|floatformat:2 }} h gestempelt · {{ month_summary_data.credit|floatformat:2 }} h Gutschrift</p>
+      </article>
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-sm font-semibold text-slate-500">Monats-Soll &amp; Saldo</p>
+        {% if month_summary_data.target != None %}
+          <p class="mt-2 text-2xl font-bold tabular-nums text-slate-950">{{ month_summary_data.target|floatformat:2 }} h Soll</p>
+          <span class="mt-2 inline-flex rounded-full px-3 py-1 text-sm font-bold tabular-nums {% if month_summary_data.balance >= 0 %}bg-emerald-100 text-emerald-800{% else %}bg-rose-100 text-rose-800{% endif %}">{% if month_summary_data.balance >= 0 %}+{% endif %}{{ month_summary_data.balance|floatformat:2 }} h</span>
+        {% else %}
+          <p class="mt-2 text-lg font-semibold text-slate-700">Soll nicht hinterlegt</p>
+        {% endif %}
+      </article>
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-sm font-semibold text-slate-500">Bisheriger Jahres-Saldo</p>
+        {% if ytd_balance != None %}
+          <p class="mt-2"><span class="inline-flex rounded-full px-3 py-1 text-lg font-bold tabular-nums {% if ytd_balance >= 0 %}bg-emerald-100 text-emerald-800{% else %}bg-rose-100 text-rose-800{% endif %}">{% if ytd_balance >= 0 %}+{% endif %}{{ ytd_balance|floatformat:2 }} h</span></p>
+        {% else %}
+          <p class="mt-2 text-2xl font-bold text-slate-400">—</p>
+        {% endif %}
+      </article>
+      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <p class="text-sm font-semibold text-slate-500">Urlaubstage Rest / Gesamt</p>
+        <p class="mt-2 text-2xl font-bold tabular-nums text-slate-950">{{ vacation_remaining }} / {{ profile.annual_vacation_days }}</p>
+        <p class="mt-1 text-xs text-slate-500">Tage verfügbar / Jahresanspruch</p>
+      </article>
+    </div>
+  </section>
+
+  <div class="grid grid-cols-1 gap-6 lg:col-span-12 xl:grid-cols-2">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="daily-summary-heading">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="daily-summary-heading" class="text-lg font-bold text-slate-950">Tagessummen</h2>
+          <p class="mt-1 text-sm text-slate-500">Gestempelte Zeit, Pausen und genehmigte Gutschriften.</p>
+        </div>
+      </div>
+      <div class="mt-4 overflow-auto">
+        <table class="min-w-full text-sm">
+          <thead><tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500"><th class="px-3 py-3">Tag</th><th class="px-3 py-3 text-right">Gestempelt</th><th class="px-3 py-3 text-right">Pause</th><th class="px-3 py-3">Gutschrift / Status</th></tr></thead>
+          <tbody>
+            {% for item in daily_totals %}
+              <tr class="border-b border-slate-100 last:border-0">
+                <td class="whitespace-nowrap px-3 py-3 font-medium text-slate-800">{{ item.date|date:'D, d.m.Y' }}</td>
+                <td class="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-slate-900">{{ item.hours|floatformat:2 }} h</td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-600">{{ item.pause_display|default:'—' }}</td>
+                <td class="px-3 py-3">
+                  <div class="flex flex-wrap gap-1.5">
+                    {% for credit in item.credits %}<span class="inline-flex rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">{{ credit }}</span>{% endfor %}
+                    {% if item.is_open %}<span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">Offener Eintrag</span>{% endif %}
+                    {% if not item.credits and not item.is_open %}<span class="text-slate-400">—</span>{% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td class="px-3 py-5 text-slate-500" colspan="4">Noch keine Tagessummen in diesem Monat.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="time-entries-heading">
+      <div>
+        <h2 id="time-entries-heading" class="text-lg font-bold text-slate-950">Einzeleinträge</h2>
+        <p class="mt-1 text-sm text-slate-500">Eintrag anklicken, um ihn im Drawer zu bearbeiten.</p>
+      </div>
+      <div class="mt-4 overflow-auto">
+        <table class="min-w-full text-sm">
+          <thead><tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500"><th class="px-3 py-3">Datum</th><th class="px-3 py-3">Kommen – Gehen</th><th class="px-3 py-3 text-right">Pause</th><th class="px-3 py-3 text-right">Dauer</th><th class="px-3 py-3">Notiz</th><th class="px-3 py-3">Bearbeiten</th></tr></thead>
+          <tbody>
+            {% for entry in entries %}
+              {% url 'time_entry_edit' entry.pk as edit_url %}
+              <tr class="cursor-pointer border-b border-slate-100 transition hover:bg-slate-50 last:border-0">
+                <td class="whitespace-nowrap px-3 py-3"><a class="block font-medium text-primary-700" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten">{{ entry.clock_in|date:'d.m.Y' }}</a></td>
+                <td class="whitespace-nowrap px-3 py-3"><a class="block text-slate-700" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten">{{ entry.clock_in|date:'H:i' }} – {% if entry.clock_out %}{{ entry.clock_out|date:'H:i' }}{% else %}läuft{% endif %}</a></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right tabular-nums"><a class="block text-slate-600" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten">{{ entry.break_display }}</a></td>
+                <td class="whitespace-nowrap px-3 py-3 text-right"><a class="flex flex-col items-end gap-1 tabular-nums" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten"><span class="font-bold text-slate-900">{{ entry.hours_worked|floatformat:2 }} h</span>{% if not entry.clock_out %}<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">Offen</span>{% elif entry.hours_worked == 0 %}<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">0,00 h</span>{% endif %}</a></td>
+                <td class="max-w-40 px-3 py-3"><a class="block truncate text-slate-600" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten" title="{{ entry.note }}">{{ entry.note|default:'—' }}</a></td>
+                <td class="whitespace-nowrap px-3 py-3"><a class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50" href="{{ edit_url }}" hx-get="{{ edit_url }}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Arbeitszeit bearbeiten">Bearbeiten</a></td>
+              </tr>
+            {% empty %}
+              <tr><td class="px-3 py-5 text-slate-500" colspan="6">Noch keine Arbeitszeiten in diesem Monat.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>

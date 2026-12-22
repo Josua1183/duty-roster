@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Monats-Import – Buchungen{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+  <div><a href="{% url 'booking_list' %}" class="text-sm text-primary-700">← Zur Buchungsliste</a><h1 class="mt-2 text-3xl font-bold">Monats-Import (KI)</h1><p class="mt-1 text-slate-600">Mehrere Monate oder einen kompletten Belegungsplan auf einmal übernehmen.</p></div>
+  <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 1 – KI-Prompt kopieren</h2><textarea id="booking-import-prompt" readonly class="app-form mt-3 min-h-64">{{ prompt }}</textarea><button type="button" id="copy-booking-prompt" class="mt-3 rounded-xl bg-primary-600 px-4 py-2.5 font-semibold text-white">Prompt kopieren</button></section>
+  <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 2 – JSON-Monatsliste einfügen &amp; prüfen</h2>
+    {% if error %}<p role="alert" class="my-3 rounded-lg bg-red-50 p-3 text-red-800">{{ error }}</p>{% endif %}
+    <form method="post" class="app-form mt-3">{% csrf_token %}<textarea name="json_text" required class="min-h-64" placeholder="JSON-Array aus der KI hier einfügen">{{ json_text }}</textarea><button name="action" value="preview" class="mt-3 rounded-xl bg-primary-600 px-4 py-2.5 font-semibold text-white">Vorschau prüfen</button></form>
+  </section>
+  {% if rows %}<section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 3 – Vorschau ({{ rows|length }} Buchungen)</h2>
+    <form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="action" value="import"><input type="hidden" name="history_flags_present" value="1"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="border-b text-slate-600"><th class="p-2">Import</th><th class="p-2">Zeitraum</th><th class="p-2">Gruppe</th><th class="p-2">Gäste</th><th class="p-2">Anreise</th><th class="p-2">Abreise</th><th class="p-2">Info</th><th class="p-2"><label class="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" id="toggle-historical-recommendation" checked aria-label="Gruppenwissen für alle Zeilen aktivieren">Gruppenwissen nutzen</label></th><th class="p-2">Status</th></tr></thead><tbody>
+      {% for row in rows %}<tr class="border-b"><td class="p-2"><input type="checkbox" name="selected" value="{{ forloop.counter0 }}" aria-label="{{ row.group_name }} importieren" {% if not row.duplicate %}checked{% endif %}></td><td class="whitespace-nowrap p-2">{{ row.start_date }} – {{ row.end_date }}</td><td class="p-2">{{ row.group_name }}{% if row.custom_name %}<span class="block text-xs text-slate-500">{{ row.custom_name }}</span>{% endif %}</td><td class="p-2">{{ row.guest_count }}</td><td class="p-2">{{ row.arrival_meal|default:'—' }}</td><td class="p-2">{{ row.departure_meal|default:'—' }}</td><td class="p-2">{{ row.info_text|default:'—' }}</td><td class="p-2"><label class="flex items-center gap-2 whitespace-nowrap"><input type="checkbox" name="use_historical_recommendation" value="{{ forloop.counter0 }}" aria-label="Gruppenwissen nutzen für {{ row.group_name }}" {% if row.use_historical_recommendation %}checked{% endif %}>Gruppenwissen nutzen</label></td><td class="p-2">{% if row.duplicate %}<span class="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Mögl. Duplikat</span>{% elif row.existing_group %}<span class="rounded-full bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800">Bestehende Gruppe</span>{% else %}<span class="rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-800">Neue Gruppe wird angelegt</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div><button class="mt-4 rounded-xl bg-emerald-700 px-4 py-2.5 font-semibold text-white">Ausgewählte Buchungen importieren</button></form>
+  </section>{% endif %}
+</main>
+{% endblock %}
+{% block extra_scripts %}<script>
+  (() => {
+    const bindCopyButton = (root = document) => {
+      const button = root.querySelector?.('#copy-booking-prompt');
+      if (!button || button.dataset.initialized === '1') return;
+      button.dataset.initialized = '1';
+      button.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(document.getElementById('booking-import-prompt').value); window.showToast('Prompt in die Zwischenablage kopiert.', 'success'); }
+        catch (error) { window.showToast('Kopieren nicht möglich. Bitte den Prompt markieren und kopieren.', 'error'); }
+      });
+    };
+    bindCopyButton();
+    document.getElementById('toggle-historical-recommendation')?.addEventListener('change', (event) => {
+      document.querySelectorAll('input[name="use_historical_recommendation"]').forEach((checkbox) => { checkbox.checked = event.target.checked; });
+    });
+    document.body.addEventListener('htmx:load', (event) => bindCopyButton(event.detail.elt));
+  })();
+</script>{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% load sorting %}
+{% block title %}Team verwalten – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Verwaltung</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">Team verwalten</h1>
+      <p class="mt-1 text-sm text-slate-500">Mitarbeitende, Rollen, Skills und Planungsregeln</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      {% if unverified_active_count %}
+        <form method="post" action="{% url 'employee_resend_all_invitations' %}" onsubmit="return confirm('Einladung an alle {{ unverified_active_count }} nicht verifizierten aktiven Mitarbeitenden senden? (Platzhalter-Adressen auf .invalid werden übersprungen)');">
+          {% csrf_token %}
+          <button type="submit" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 shadow-sm hover:bg-amber-100">Einladung an alle Nicht-Verifizierten senden ({{ unverified_active_count }})</button>
+        </form>
+      {% endif %}
+      <a href="{% url 'employee_import' %}" class="rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">KI-Import</a>
+      <a href="{% url 'employee_create' %}" hx-get="{% url 'employee_create' %}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Mitarbeiter anlegen" class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">+ Neuen Mitarbeiter anlegen</a>
+    </div>
+  </div>
+
+  <section class="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2" aria-label="Filter">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Filter</h2>
+        <p class="text-xs text-slate-500">Standardmäßig werden nur aktive Mitarbeitende angezeigt.</p>
+      </div>
+      <span id="employee-filter-badge">
+        {% if has_active_filters %}
+          <span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Filter aktiv</span>
+        {% endif %}
+      </span>
+    </div>
+    <form method="get" action="{% url 'employee_list' %}" hx-get="{% url 'employee_list' %}" hx-target="#employee-results" hx-select="#employee-results" hx-select-oob="#employee-filter-badge,#employee-filter-reset" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#employee-filter-indicator" data-auto-filter class="app-form flex flex-wrap items-end gap-3">
+      <div>
+        <label for="q" class="mb-1 block text-xs font-semibold text-slate-700">Suche</label>
+        <input id="q" name="q" type="search" value="{{ search_query }}" placeholder="Name oder E-Mail …">
+      </div>
+      <div>
+        <label for="role" class="mb-1 block text-xs font-semibold text-slate-700">Rolle</label>
+        <select id="role" name="role">
+          <option value="">Alle Rollen</option>
+          {% for rcode, rlabel in role_choices %}
+            <option value="{{ rcode }}" {% if selected_role == rcode %}selected{% endif %}>{{ rlabel }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="verification" class="mb-1 block text-xs font-semibold text-slate-700">Verifizierung</label>
+        <select id="verification" name="verification">
+          <option value="">Alle</option>
+          <option value="unverified" {% if selected_verification == 'unverified' %}selected{% endif %}>Nicht verifiziert</option>
+          <option value="verified" {% if selected_verification == 'verified' %}selected{% endif %}>Verifiziert</option>
+        </select>
+      </div>
+      <div>
+        <label for="show_inactive" class="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+        <select id="show_inactive" name="show_inactive">
+          <option value="" {% if not show_inactive %}selected{% endif %}>Nur aktive</option>
+          <option value="1" {% if show_inactive %}selected{% endif %}>Alle (inkl. inaktive)</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="sr-only">Filtern</button>
+        <span id="employee-filter-reset" hx-disinherit="*">
+          {% if has_active_filters %}
+            <a href="{% url 'employee_list' %}" hx-boost="true" hx-disinherit="*" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Zurücksetzen</a>
+          {% endif %}
+        </span>
+        <span id="employee-filter-indicator" class="htmx-indicator text-xs text-slate-400" aria-live="polite">Lädt …</span>
+      </div>
+    </form>
+  </section>
+
+
+  <div id="employee-results" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-3"><a href="{% sort_url 'name' %}" hx-get="{% sort_url 'name' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">Name{% if sort_key == 'name' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'email' %}" hx-get="{% sort_url 'email' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">E-Mail{% if sort_key == 'email' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'role' %}" hx-get="{% sort_url 'role' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">Rolle{% if sort_key == 'role' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3">Skills</th>
+            <th class="px-4 py-3 text-center"><a href="{% sort_url 'max_days' %}" hx-get="{% sort_url 'max_days' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">Max./Monat{% if sort_key == 'max_days' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3 text-center"><a href="{% sort_url 'status' %}" hx-get="{% sort_url 'status' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">Status{% if sort_key == 'status' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3 text-center"><a href="{% sort_url 'verified' %}" hx-get="{% sort_url 'verified' %}" hx-target="#employee-results" hx-select="#employee-results" hx-swap="outerHTML" hx-push-url="true">Verifizierung{% if sort_key == 'verified' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3 text-right">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for employee in employees %}
+            {% include "users/_employee_row.html" with employee=employee %}
+          {% empty %}
+            <tr><td colspan="8" class="px-4 py-10 text-center text-slate-500">{% if has_active_filters %}Keine Mitarbeitenden für die gewählten Filter gefunden.{% else %}Noch keine Mitarbeitenden vorhanden.{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  if (window.__employeeRowNavigationBound) return;
+  window.__employeeRowNavigationBound = true;
+  document.addEventListener('click', event => {
+    if (!event.target.closest('#employee-results')) return;
+    if (event.target.closest('a, button, form, input, select, textarea, label')) return;
+    const row = event.target.closest('tr[id^="employee-row-"]');
+    row?.querySelector('.employee-detail-link')?.click();
+  });
+})();
+</script>
+{% endblock %}

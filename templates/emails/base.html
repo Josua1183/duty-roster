@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ site_name|default:"DutyRoster" }}</title>
+  </head>
+  <body bgcolor="#f3f4f6" style="margin:0;padding:0;background-color:#f3f4f6;font-family:Arial,sans-serif;color:#1f2937;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f3f4f6">
+      <tr>
+        <td align="center" style="padding:40px 12px 26px;">
+          <div style="max-width:600px;margin:0 auto;">
+
+            <!-- Header / Logo -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+              <tr>
+                <td align="center" style="padding:0 0 24px;">
+                  <img src="{% if frontend_url %}{% if frontend_url|slice:'-1:' == '/' %}{{ frontend_url|slice:':-1' }}{% else %}{{ frontend_url }}{% endif %}{% elif protocol and domain %}{{ protocol }}://{{ domain }}{% else %}http://localhost:8000{% endif %}/static/img/dutyroster-mark.svg" alt="{{ site_name|default:'DutyRoster' }}" width="96" style="display:block;width:96px;height:auto;margin:0 auto 12px;background:#ffffff;padding:8px;border-radius:10px;">
+                  <h2 style="margin:0;color:#111827;font-size:24px;font-weight:bold;">
+                    {{ site_name|default:"DutyRoster" }}
+                  </h2>
+                </td>
+              </tr>
+            </table>
+
+            <!-- Hauptinhalt (Weißer Kasten) -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="background-color:#ffffff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+              <tr>
+                <td style="padding:40px 36px;line-height:1.6;font-size:16px;color:#374151;">
+
+                  {% block greeting %}
+                  <p style="margin:0 0 16px;">
+                    Hallo {% firstof recipient_name user.profile.short_name user.first_name "du" %},
+                  </p>
+                  {% endblock %}
+
+                  {% block content %}
+                  {% endblock %}
+
+                  {% block signoff %}
+                  <p style="margin:24px 0 0;">
+                    Viele Grüße,<br>
+                    <strong>{{ org_name|default:"Dein Verein / Gästehaus" }}</strong>
+                  </p>
+                  {% endblock %}
+
+                </td>
+              </tr>
+            </table>
+
+            <!-- Footer -->
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+              <tr>
+                <td align="center" style="padding:24px 0 0;font-size:13px;color:#6b7280;text-align:center;line-height:1.5;">
+                  <span>© {% now "Y" %} {{ org_name|default:"Dein Verein / Gästehaus" }} · {{ site_name|default:"DutyRoster" }}</span><br>{% if imprint_url %}<a href="{{ imprint_url }}" target="_blank" rel="noopener noreferrer" style="color:#4b5563;">Impressum</a> · {% endif %}<a href="{% if frontend_url %}{% if frontend_url|slice:'-1:' == '/' %}{{ frontend_url|slice:':-1' }}{% else %}{{ frontend_url }}{% endif %}{% elif protocol and domain %}{{ protocol }}://{{ domain }}{% else %}http://localhost:8000{% endif %}/datenschutz/" style="color:#4b5563;">Datenschutz</a>
+                </td>
+              </tr>
+            </table>
+
+          </div>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -1,0 +1,501 @@
+<div class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  <h3 class="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Legende der Schichtfarben</h3>
+  <div class="flex flex-wrap gap-2 text-xs">
+    <span class="rounded-md bg-pink-600 px-2.5 py-1 font-semibold text-white">M = Mitarbeiterfrühstück (06:45)</span>
+    <span class="rounded-md bg-red-600 px-2.5 py-1 font-semibold text-white">KL = Küchenleitung</span>
+    <span class="rounded-md bg-lime-300 px-2.5 py-1 font-semibold text-slate-900">K = Küche</span>
+    <span class="rounded-md bg-blue-600 px-2.5 py-1 font-semibold text-white">FD = Frühdienst</span>
+    <span class="rounded-md bg-purple-600 px-2.5 py-1 font-semibold text-white">S = Spüler</span>
+    <span class="rounded-md bg-cyan-300 px-2.5 py-1 font-semibold text-slate-900">H / HR / HL = Hausdienst</span>
+    <span class="rounded-md bg-yellow-300 px-2.5 py-1 font-semibold text-slate-900">P = Projekt / Hausmeister</span>
+    <span class="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white">A = Auswärts arbeiten</span>
+    <span class="rounded-md bg-green-600 px-2.5 py-1 font-semibold text-white">P (Azubi) = Projekt (Ausbildung)</span>
+    <span class="rounded-md bg-white px-2.5 py-1 font-semibold text-slate-900 ring-1 ring-inset ring-slate-300">W / B = Wäsche / Büro</span>
+    <span class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-bold text-red-600">U / kr = Urlaub / Krank</span>
+    <span class="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-bold text-red-600">F (rot) = genehmigter Freiwunsch</span>
+    <span class="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-600">F (grau) = Frei · SC = Schule · - = kein Dienst</span>
+    <span class="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-800">✎ = Manuell bearbeitet</span>
+  </div>
+</div>
+
+{% if user.is_staff %}
+<div id="shift-edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <div class="mb-4 flex items-start justify-between">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">Schicht direkt ändern</h3>
+        <p id="edit-modal-subtitle" class="mt-0.5 text-sm text-slate-600"></p>
+        <p id="approved-free-wish-hint" class="mt-1 hidden text-xs font-medium text-red-700">Hinweis: Genehmigter Freiwunsch</p>
+      </div>
+      <button type="button" id="close-edit-modal" class="rounded-lg p-1 text-xl leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700">&times;</button>
+    </div>
+
+    <div class="mb-4">
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Schnellauswahl (1 Klick)</p>
+      <div class="grid grid-cols-4 gap-1.5 text-xs sm:grid-cols-5" id="quick-shift-presets">
+        <button type="button" data-preset-s1="F" data-preset-s2="-" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 hover:bg-slate-100">Frei (F)</button>
+        <button type="button" data-preset-s1="U" data-preset-s2="-" class="rounded-lg border border-red-200 bg-white px-2 py-1.5 font-bold text-red-600 hover:bg-red-50">Urlaub (U)</button>
+        <button type="button" data-preset-s1="SC" data-preset-s2="-" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 font-semibold text-slate-700 hover:bg-slate-100">Schule (SC)</button>
+        <button type="button" data-preset-s1="KR" data-preset-s2="-" class="rounded-lg border border-red-200 bg-white px-2 py-1.5 font-bold text-red-600 hover:bg-red-50">Krank (kr)</button>
+        <button type="button" data-preset-s1="K" data-preset-s2="K" class="rounded-lg bg-lime-300 px-2 py-1.5 font-semibold text-slate-900 hover:brightness-95">Küche (K)</button>
+        <button type="button" data-preset-s1="KL" data-preset-s2="KL" class="rounded-lg bg-red-600 px-2 py-1.5 font-semibold text-white hover:brightness-95">KL</button>
+        <button type="button" data-preset-s1="FD" data-preset-s2="FD" class="rounded-lg bg-blue-600 px-2 py-1.5 font-semibold text-white hover:brightness-95">FD</button>
+        <button type="button" data-preset-s1="S" data-preset-s2="S" class="rounded-lg bg-purple-600 px-2 py-1.5 font-semibold text-white hover:brightness-95">Spüler (S)</button>
+        <button type="button" data-preset-s1="H" data-preset-s2="H" class="rounded-lg bg-cyan-300 px-2 py-1.5 font-semibold text-slate-900 hover:brightness-95">Haus (H)</button>
+        <button type="button" data-preset-s1="HR" data-preset-s2="-" class="rounded-lg bg-cyan-300 px-2 py-1.5 font-semibold text-slate-900 hover:brightness-95">HR/-</button>
+        <button type="button" data-preset-s1="HL" data-preset-s2="HL" class="rounded-lg bg-cyan-300 px-2 py-1.5 font-semibold text-slate-900 hover:brightness-95">HL</button>
+        <button type="button" data-preset-s1="P" data-preset-s2="P" class="rounded-lg bg-yellow-300 px-2 py-1.5 font-semibold text-slate-900 hover:brightness-95">Projekt (P)</button>
+        <button type="button" data-preset-s1="A" data-preset-s2="A" class="rounded-lg bg-orange-500 px-2 py-1.5 font-semibold text-white hover:brightness-95">Auswärts (A)</button>
+        <button type="button" data-preset-s1="P_gruen" data-preset-s2="P_gruen" class="rounded-lg bg-green-600 px-2 py-1.5 font-semibold text-white hover:brightness-95">P (Azubi)</button>
+        <button type="button" data-preset-s1="W" data-preset-s2="W" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-900 hover:bg-slate-50">Wäsche (W)</button>
+        <button type="button" data-preset-s1="B" data-preset-s2="B" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 font-semibold text-slate-900 hover:bg-slate-50">Büro (B)</button>
+      </div>
+    </div>
+
+    <form id="shift-edit-form" class="space-y-4 border-t border-slate-100 pt-4">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label for="edit-slot1" class="mb-1 block text-xs font-medium text-slate-700">1. Dienst (Vormittag)</label>
+          <select id="edit-slot1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20">
+            {% for code, label in slot1_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="edit-slot2" class="mb-1 block text-xs font-medium text-slate-700">2. Dienst (Nachmittag)</label>
+          <select id="edit-slot2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20">
+            {% for code, label in slot2_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-pink-200 bg-pink-50 p-3">
+        <input type="checkbox" id="edit-has-m" class="h-4 w-4 rounded border-slate-300 text-pink-600 focus:ring-pink-500">
+        <span class="text-sm font-medium text-slate-800">Mitarbeiterfrühstück (M – ab 06:45 Uhr)</span>
+      </label>
+
+      <div id="edit-modal-error" class="hidden rounded-xl border border-red-200 bg-red-50 p-2.5 text-sm text-red-700"></div>
+
+      <div class="flex justify-end gap-2.5 pt-1">
+        <button type="button" id="cancel-edit-modal" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">Abbrechen</button>
+        <button type="submit" id="save-edit-btn" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="regenerate-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+    <h3 class="text-lg font-bold text-slate-900">Dienstplan neu generieren?</h3>
+    <p class="mt-2 text-sm text-slate-600">
+      Für <strong>{{ month_name }} {{ year }}</strong> existiert bereits ein Plan. Bestehende Schichten werden bei der Neuberechnung überschrieben.
+    </p>
+    <form method="post" action="{% url 'trigger_solver' year=year month=month %}" class="mt-4 space-y-4">
+      {% csrf_token %}
+      {% if manual_edits_count > 0 %}
+        <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3">
+          <input type="checkbox" name="preserve_manual" value="1" checked class="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600">
+          <span class="text-sm text-amber-900">
+            <strong>{{ manual_edits_count }} manuell bearbeitete Schicht(en) beibehalten</strong><br>
+            <span class="text-xs text-amber-800">Wenn deaktiviert, wird alles komplett neu berechnet.</span>
+          </span>
+        </label>
+      {% else %}
+        <input type="hidden" name="preserve_manual" value="0">
+      {% endif %}
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button type="button" id="cancel-regenerate-modal" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">Abbrechen</button>
+        <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700">Ja, neu generieren</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="clear-roster-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-xl">
+    <div class="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-lg font-bold text-red-700">!</div>
+    <h3 class="text-lg font-bold text-slate-900">Dienstplan wirklich leeren?</h3>
+    <p class="mt-2 text-sm leading-6 text-slate-600">
+      Alle Schichteinteilungen für <strong>{{ month_name }} {{ year }}</strong> werden entfernt und der Plan wird verborgen. Genehmigte Urlaubs-, Schul- und Krankheitsanträge bleiben erhalten.
+    </p>
+    <form method="post" action="{% url 'clear_roster' year=year month=month %}" class="mt-5 flex justify-end gap-2.5">
+      {% csrf_token %}
+      <button type="button" id="cancel-clear-modal" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">Abbrechen</button>
+      <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700">Ja, Plan leeren</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(() => {
+  const getCookie = (name) => {
+    const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[2]) : '';
+  };
+
+  const applyCellUpdate = (cell, payload) => {
+    if (!cell || !payload) return;
+    cell.dataset.slot1 = payload.slot1;
+    cell.dataset.slot2 = payload.slot2;
+    cell.dataset.hasM = payload.has_m ? 'true' : 'false';
+    cell.dataset.approvedFreeWish = payload.is_approved_free_wish ? 'true' : 'false';
+    if (payload.is_approved_free_wish) {
+      cell.title = 'Genehmigter Freiwunsch';
+    } else {
+      cell.removeAttribute('title');
+    }
+
+    const labelEl = cell.querySelector('[data-cell-label]');
+    if (labelEl) {
+      labelEl.textContent = payload.display_code;
+    }
+
+    let mark = cell.querySelector('[data-manual-mark]');
+    if (payload.is_manually_edited) {
+      if (!mark) {
+        mark = document.createElement('span');
+        mark.dataset.manualMark = '1';
+        mark.className = 'text-[0.6rem] align-super leading-none';
+        mark.title = 'Manuell bearbeitet';
+        mark.textContent = ' ✎';
+        cell.appendChild(mark);
+      }
+    } else if (mark) {
+      mark.remove();
+    }
+
+    const baseClasses = ['shift-cell', 'px-1', 'py-1', 'text-center', 'cursor-pointer', 'hover:ring-2', 'hover:ring-inset', 'hover:ring-primary-400'];
+    cell.className = baseClasses.concat((payload.style_classes || '').split(/\s+/).filter(Boolean)).join(' ');
+  };
+
+  const updateRowUncovered = (row, uncoveredStr) => {
+    const uncoveredCell = row?.querySelector('[data-uncovered-cell]');
+    if (!uncoveredCell) return;
+    uncoveredCell.replaceChildren();
+    (uncoveredStr || '').split(', ').filter(Boolean).forEach((label, index) => {
+      if (index) uncoveredCell.append(document.createTextNode(', '));
+      const match = label.match(/^(\\d+)x(.+)$/);
+      const code = match ? match[2] : label;
+      const count = match ? Number(match[1]) : 1;
+      if (!['K', 'S', 'FD', 'KL', 'H', 'HL', 'HR'].includes(code)) {
+        uncoveredCell.append(document.createTextNode(label));
+        return;
+      }
+      for (let unit = 0; unit < count; unit += 1) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mr-1 rounded px-1 hover:bg-red-100 hover:underline';
+        button.dataset.openRequest = '';
+        button.dataset.date = row.dataset.date;
+        button.dataset.code = code;
+        button.dataset.requestUrl = getRosterTable()?.dataset.uncoveredRequestUrl || '';
+        button.setAttribute('aria-label', `${code} offene Schicht am ${row.dataset.date} anfragen`);
+        button.textContent = code;
+        uncoveredCell.append(button);
+      }
+    });
+  };
+
+  // 1. Klick-Bearbeitung
+  const editModal = document.getElementById('shift-edit-modal');
+  const editForm = document.getElementById('shift-edit-form');
+  const editSubtitle = document.getElementById('edit-modal-subtitle');
+  const approvedFreeWishHint = document.getElementById('approved-free-wish-hint');
+  const slot1Input = document.getElementById('edit-slot1');
+  const slot2Input = document.getElementById('edit-slot2');
+  const hasMInput = document.getElementById('edit-has-m');
+  const editError = document.getElementById('edit-modal-error');
+  const closeEditBtn = document.getElementById('close-edit-modal');
+  const cancelEditBtn = document.getElementById('cancel-edit-modal');
+  const saveEditBtn = document.getElementById('save-edit-btn');
+  const rosterRoot = document.querySelector('.roster-wrap');
+  const getRosterTable = () => document.getElementById('roster-table');
+  let activeCell = null;
+  let selectedCells = [];
+  let shiftSelecting = false;
+  let shiftDragActive = false;
+  let shiftDragMoved = false;
+
+  const clearSelection = () => {
+    selectedCells.forEach((cell) => cell.classList.remove('ring-2', 'ring-inset', 'ring-primary-600', 'bulk-selected'));
+    selectedCells = [];
+  };
+  const setSelection = (cells) => {
+    clearSelection();
+    selectedCells = [...new Set(cells)];
+    selectedCells.forEach((cell) => cell.classList.add('ring-2', 'ring-inset', 'ring-primary-600', 'bulk-selected'));
+  };
+
+  const closeEditModal = () => {
+    if (editModal) editModal.classList.add('hidden');
+    if (editError) editError.classList.add('hidden');
+    activeCell = null;
+    clearSelection();
+  };
+
+  const openEditModal = (cellOrCells) => {
+    selectedCells = Array.isArray(cellOrCells) ? cellOrCells : [cellOrCells];
+    activeCell = selectedCells[0];
+    const d = activeCell.dataset.date || '';
+    const formatted = d ? d.split('-').reverse().join('.') : '';
+    editSubtitle.textContent = selectedCells.length > 1
+      ? `${selectedCells.length} Felder ausgewählt`
+      : `${activeCell.dataset.employeeName || ''} · ${formatted}`;
+    slot1Input.value = activeCell.dataset.slot1 || 'F';
+    slot2Input.value = activeCell.dataset.slot2 || '-';
+    hasMInput.checked = activeCell.dataset.hasM === 'true';
+    approvedFreeWishHint.classList.toggle('hidden', activeCell.dataset.approvedFreeWish !== 'true');
+    editError.classList.add('hidden');
+    editModal.classList.remove('hidden');
+  };
+
+  const saveCellShift = async (cell, slot1, slot2, hasM) => {
+    saveEditBtn.disabled = true;
+    editError.classList.add('hidden');
+    try {
+      const targets = selectedCells.length ? [...selectedCells] : [cell];
+      const bulkUrl = getRosterTable()?.dataset.bulkSaveUrl;
+      const response = await fetch(targets.length > 1 && bulkUrl ? bulkUrl : cell.dataset.saveUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: JSON.stringify(targets.length > 1 && bulkUrl
+          ? { shifts: targets.map((target) => ({ date: target.dataset.date, employee_id: Number(target.dataset.employeeId) })), slot1, slot2, has_m: hasM }
+          : { date: cell.dataset.date, employee_id: Number(cell.dataset.employeeId), slot1, slot2, has_m: hasM }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        editError.textContent = data.error || 'Speichern fehlgeschlagen.';
+        editError.classList.remove('hidden');
+        return;
+      }
+      if (data.shifts) {
+        data.shifts.forEach((result) => {
+          const target = targets.find((item) => item.dataset.date === result.date && Number(item.dataset.employeeId) === result.employee_id);
+          applyCellUpdate(target, result);
+        });
+      } else {
+        applyCellUpdate(cell, data);
+      }
+      if (data.shifts) {
+        data.shifts.forEach((result) => {
+          const target = targets.find((item) => item.dataset.date === result.date && Number(item.dataset.employeeId) === result.employee_id);
+          updateRowUncovered(target.closest('tr'), result.uncovered_str);
+        });
+      } else {
+        updateRowUncovered(cell.closest('tr'), data.uncovered_str);
+      }
+      const savedCount = targets.length;
+      closeEditModal();
+      if (window.showToast) {
+        window.showToast(savedCount > 1 ? `${savedCount} Felder wurden gespeichert (${slot1}).` : `${cell.dataset.employeeName} am ${cell.dataset.date.split('-').reverse().join('.')} gespeichert (${data.display_code}).`);
+      }
+    } catch (err) {
+      editError.textContent = 'Netzwerkfehler beim Speichern.';
+      editError.classList.remove('hidden');
+    } finally {
+      saveEditBtn.disabled = false;
+    }
+  };
+
+  if (editModal && editForm && rosterRoot) {
+    const maybeOpenShiftSelection = () => {
+      if (!shiftSelecting || !selectedCells.length) return;
+      shiftSelecting = false;
+      shiftDragActive = false;
+      openEditModal(selectedCells);
+    };
+
+    rosterRoot.addEventListener('pointerdown', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !rosterRoot.contains(cell) || !event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      if (!shiftSelecting) {
+        shiftSelecting = true;
+        shiftDragActive = true;
+        shiftDragMoved = false;
+        setSelection([cell]);
+      } else {
+        setSelection([...selectedCells, cell]);
+      }
+    });
+    rosterRoot.addEventListener('pointerover', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !rosterRoot.contains(cell) || !shiftDragActive || !event.buttons) return;
+      shiftDragMoved = true;
+      setSelection([...selectedCells, cell]);
+    });
+    rosterRoot.addEventListener('click', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !rosterRoot.contains(cell)) return;
+      if (shiftSelecting || shiftDragActive) { event.preventDefault(); return; }
+      if (event.shiftKey) { event.preventDefault(); shiftSelecting = true; setSelection([...selectedCells, cell]); return; }
+      openEditModal(cell);
+    });
+
+    const rosterGlobalState = window.__rosterGlobalListenersBound || {};
+    rosterGlobalState.onPointerUp = (event) => {
+      if (!shiftDragActive) return;
+      shiftDragActive = false;
+      if (shiftDragMoved && !event.shiftKey) maybeOpenShiftSelection();
+    };
+    rosterGlobalState.onKeyUp = (event) => { if (event.key === 'Shift') maybeOpenShiftSelection(); };
+    rosterGlobalState.onBlur = maybeOpenShiftSelection;
+    if (!window.__rosterGlobalListenersBound) {
+      window.__rosterGlobalListenersBound = rosterGlobalState;
+      document.addEventListener('pointerup', (event) => window.__rosterGlobalListenersBound.onPointerUp?.(event));
+      document.addEventListener('keyup', (event) => window.__rosterGlobalListenersBound.onKeyUp?.(event));
+      document.addEventListener('keydown', (event) => window.__rosterGlobalListenersBound.onKeyDown?.(event));
+      window.addEventListener('blur', () => window.__rosterGlobalListenersBound.onBlur?.());
+    }
+
+    document.querySelectorAll('#quick-shift-presets [data-preset-s1]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!activeCell) return;
+        const s1 = btn.dataset.presetS1;
+        const s2 = btn.dataset.presetS2 || '-';
+        slot1Input.value = s1;
+        slot2Input.value = s2;
+        if (['U', 'SC', 'KR', 'F'].includes(s1)) {
+          hasMInput.checked = false;
+        }
+        saveCellShift(activeCell, s1, s2, hasMInput.checked);
+      });
+    });
+
+    editForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!activeCell) return;
+      saveCellShift(activeCell, slot1Input.value, slot2Input.value, hasMInput.checked);
+    });
+
+    [closeEditBtn, cancelEditBtn].forEach((btn) => btn && btn.addEventListener('click', closeEditModal));
+    editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
+  }
+
+  // 2. Drag & Drop Schichttausch am selben Tag
+  let dragSourceCell = null;
+
+  const clearDragStates = () => {
+    rosterRoot?.querySelectorAll('td[data-edit-shift="1"]').forEach((cell) => {
+      cell.classList.remove('is-dragging', 'swap-candidate', 'swap-hover');
+    });
+  };
+
+  const performSwap = async (dateIso, sourceEmpId, targetEmpId, row, restoreManual = null) => {
+    const swapUrl = getRosterTable()?.dataset.swapUrl;
+    if (!swapUrl) return;
+    try {
+      const response = await fetch(swapUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: JSON.stringify({
+          date: dateIso,
+          source_employee_id: Number(sourceEmpId),
+          target_employee_id: Number(targetEmpId),
+          ...(restoreManual || {}),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) {
+        if (window.showToast) window.showToast(data.error || 'Tausch nicht möglich.', 'error');
+        return;
+      }
+      const srcCell = row.querySelector(`td[data-employee-id="${data.source.employee_id}"]`);
+      const tgtCell = row.querySelector(`td[data-employee-id="${data.target.employee_id}"]`);
+      applyCellUpdate(srcCell, data.source);
+      applyCellUpdate(tgtCell, data.target);
+      updateRowUncovered(row, data.uncovered_str);
+      if (window.showToast) {
+        if (restoreManual) {
+          window.showToast('Tausch rückgängig gemacht', 'success');
+        } else {
+          window.showToast(data.message, 'success', 'Rückgängig', () => {
+            performSwap(dateIso, sourceEmpId, targetEmpId, row, {
+              source_manual: data.prev_source_manual,
+              target_manual: data.prev_target_manual,
+            });
+          });
+        }
+      }
+    } catch (err) {
+      if (window.showToast) window.showToast('Netzwerkfehler beim Tauschen.', 'error');
+    }
+  };
+
+  if (rosterRoot) {
+    rosterRoot.addEventListener('dragstart', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !rosterRoot.contains(cell) || !getRosterTable()?.dataset.swapUrl) return;
+      dragSourceCell = cell;
+      cell.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', `${cell.dataset.date}:${cell.dataset.employeeId}`);
+      cell.closest('tr')?.querySelectorAll('td[data-edit-shift="1"]').forEach((sibling) => {
+        if (sibling !== cell) sibling.classList.add('swap-candidate');
+      });
+    });
+    rosterRoot.addEventListener('dragover', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !dragSourceCell || dragSourceCell === cell || dragSourceCell.dataset.date !== cell.dataset.date) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      cell.classList.add('swap-hover');
+    });
+    rosterRoot.addEventListener('dragleave', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (cell && rosterRoot.contains(cell)) cell.classList.remove('swap-hover');
+    });
+    rosterRoot.addEventListener('drop', (event) => {
+      const cell = event.target.closest('td[data-edit-shift="1"]');
+      if (!cell || !dragSourceCell || dragSourceCell === cell || dragSourceCell.dataset.date !== cell.dataset.date) return;
+      event.preventDefault();
+      const sourceCell = dragSourceCell;
+      const row = cell.closest('tr');
+      clearDragStates();
+      dragSourceCell = null;
+      performSwap(cell.dataset.date, sourceCell.dataset.employeeId, cell.dataset.employeeId, row);
+    });
+    rosterRoot.addEventListener('dragend', () => {
+      clearDragStates();
+      dragSourceCell = null;
+    });
+  }
+
+  // 3. Neu-generieren-Modal & Plan-leeren-Modal
+  const openRegenBtn = document.getElementById('open-regenerate-modal');
+  const regenModal = document.getElementById('regenerate-modal');
+  const cancelRegenBtn = document.getElementById('cancel-regenerate-modal');
+  if (openRegenBtn && regenModal && cancelRegenBtn) {
+    const closeRegen = () => regenModal.classList.add('hidden');
+    openRegenBtn.addEventListener('click', () => regenModal.classList.remove('hidden'));
+    cancelRegenBtn.addEventListener('click', closeRegen);
+    regenModal.addEventListener('click', (e) => { if (e.target === regenModal) closeRegen(); });
+  }
+
+  const openClearBtn = document.getElementById('open-clear-modal');
+  const clearModal = document.getElementById('clear-roster-modal');
+  const cancelClearBtn = document.getElementById('cancel-clear-modal');
+  if (openClearBtn && clearModal && cancelClearBtn) {
+    const closeClear = () => clearModal.classList.add('hidden');
+    openClearBtn.addEventListener('click', () => clearModal.classList.remove('hidden'));
+    cancelClearBtn.addEventListener('click', closeClear);
+    clearModal.addEventListener('click', (e) => { if (e.target === clearModal) closeClear(); });
+  }
+
+  const rosterGlobalState = window.__rosterGlobalListenersBound || {};
+  rosterGlobalState.onKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      closeEditModal();
+      if (regenModal) regenModal.classList.add('hidden');
+      if (clearModal) clearModal.classList.add('hidden');
+    }
+  };
+
+})();
+</script>
+{% endif %}

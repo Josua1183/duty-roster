@@ -1,0 +1,34 @@
+<section data-pwa-install-guide="{{ guide_location }}" data-initialized="0" hidden class="hidden relative rounded-2xl border-2 border-primary-300 bg-gradient-to-br from-primary-50 via-white to-primary-100 p-5 shadow-sm sm:p-6" aria-labelledby="pwa-install-guide-heading">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wide text-primary-700">{{ site_name }} auf deinem Handy</p>
+      <h2 id="pwa-install-guide-heading" class="mt-1 text-xl font-bold text-slate-950">{% if guide_location == "profile" %}App auf dem Handy installieren{% else %}Die App immer griffbereit{% endif %}</h2>
+    </div>
+    {% if guide_location == "home" %}
+      <button type="button" data-pwa-guide-dismiss class="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-slate-600 hover:bg-white/70 hover:text-slate-900" aria-label="Installations-Anleitung später ansehen">× Später</button>
+    {% endif %}
+  </div>
+
+  <div data-pwa-guide-android hidden class="hidden mt-4">
+    <p class="text-sm leading-6 text-slate-700">Füge die App zum Startbildschirm hinzu. Dann findest du sie wie die anderen Apps auf deinem Handy.</p>
+    <button type="button" data-pwa-install-button hidden class="hidden mt-4 inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-primary-700 px-5 py-3 text-center text-base font-bold text-white shadow-sm hover:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2">App jetzt auf dem Handy installieren</button>
+    <div data-pwa-android-steps hidden class="hidden mt-4 rounded-xl border border-primary-200 bg-white/80 p-4">
+      <p class="font-semibold text-slate-900">So geht es auf Android:</p>
+      <ol class="mt-2 space-y-2 text-sm leading-6 text-slate-700">
+        <li><span class="font-bold text-primary-800">1.</span> Tippe oben rechts auf die 3 Punkte <span aria-hidden="true">⋮</span>.</li>
+        <li><span class="font-bold text-primary-800">2.</span> Wähle „App installieren“ oder „Zum Startbildschirm hinzufügen“.</li>
+        <li><span class="font-bold text-primary-800">3.</span> Öffne die App ab sofort über das {{ site_name }}-Symbol.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div data-pwa-guide-ios hidden class="hidden mt-4">
+    <p class="text-sm leading-6 text-slate-700">So bekommst du die App auf deinen iPhone- oder iPad-Startbildschirm:</p>
+    <ol class="mt-3 space-y-3 text-sm leading-6 text-slate-700">
+      <li class="flex items-start gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-800">1</span><span>Öffne diese Seite in <strong>Safari</strong> (falls du über WhatsApp/Mail hier bist, erst unten/oben auf „In Safari öffnen“ tippen).</span></li>
+      <li class="flex items-start gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-800">2</span><span>Tippe auf das <strong>Teilen-Symbol</strong> <svg class="mx-1 inline-block h-5 w-5 align-text-bottom text-primary-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5"/><path d="M5 10v10h14V10"/></svg>(unten bzw. oben in der Leiste).</span></li>
+      <li class="flex items-start gap-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 font-bold text-primary-800">3</span><span>Wähle <strong>„Zum Home-Bildschirm“</strong> <svg class="mx-1 inline-block h-5 w-5 align-text-bottom text-primary-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10m-5-5h10"/></svg>(ggf. „Als Web-App öffnen“ anlassen) und tippe auf <strong>„Hinzufügen“</strong>.</span></li>
+    </ol>
+    <p class="mt-4 rounded-xl bg-white/80 p-3 text-sm font-medium leading-6 text-primary-900">Danach kannst du im Profil auch Handy-Benachrichtigungen aktivieren.</p>
+  </div>
+</section>

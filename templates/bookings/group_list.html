@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Gruppenwissen – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Planung</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">Gruppenwissen</h1>
+      <p class="mt-1 text-sm text-slate-500">Stammgruppen und historische Personalwerte</p>
+    </div>
+    <a href="{% url 'group_create' %}" class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">+ Neue Gruppe</a>
+  </div>
+  <section class="mb-4 rounded-xl border border-slate-200 bg-white px-3 py-2" aria-label="Suche">
+    <form method="get" action="{% url 'group_list' %}" hx-get="{% url 'group_list' %}" hx-target="#group-results" hx-select="#group-results" hx-select-oob="#group-filter-reset" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#group-filter-indicator" data-auto-filter class="app-form flex flex-wrap items-end gap-3">
+      <div class="min-w-60 flex-1">
+        <label for="q" class="mb-1 block text-xs font-semibold text-slate-700">Gruppe suchen</label>
+        <input id="q" name="q" type="search" value="{{ search_query }}" placeholder="Gruppenname oder Alias …">
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="sr-only">Filtern</button>
+        <span id="group-filter-reset" hx-disinherit="*">
+          {% if has_active_filters %}
+            <a href="{% url 'group_list' %}" hx-boost="true" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Zurücksetzen</a>
+          {% endif %}
+        </span>
+        <span id="group-filter-indicator" class="htmx-indicator text-xs text-slate-400" aria-live="polite">Lädt …</span>
+      </div>
+    </form>
+  </section>
+
+  <div id="group-results" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    {% for group in groups %}
+      <a href="{% url 'group_detail' group.pk %}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-primary-300 hover:shadow-md">
+        <h2 class="text-lg font-semibold text-slate-900">{{ group.name }}</h2>
+        <p class="mt-1 text-sm font-medium text-primary-700">{{ group.stays.count }} historische Aufenthalte</p>
+        <p class="mt-2 text-xs text-slate-500">Aliase: {{ group.aliases|join:', '|default:'—' }}</p>
+      </a>
+    {% empty %}
+      <p class="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">{% if has_active_filters %}Keine Gruppen für „{{ search_query }}“ gefunden.{% else %}Noch keine Gruppenprofile vorhanden.{% endif %}</p>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}{{ employee.short_name }} – Mitarbeiter-Akte – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  <a href="{% url 'employee_list' %}" class="text-sm font-medium text-primary-700 hover:text-primary-900">← Teamübersicht</a>
+
+  <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Mitarbeiter-Akte</p>
+        <div class="mt-1 flex flex-wrap items-center gap-2.5">
+          <h1 class="text-3xl font-bold tracking-tight text-slate-950">{{ employee.short_name }}</h1>
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{{ employee.get_role_type_display }}</span>
+          {% if is_minor %}<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">U18</span>{% endif %}
+          {% if employee.user.is_active %}
+            <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Aktiv</span>
+          {% else %}
+            <span class="rounded-full bg-slate-200 px-3 py-1 text-xs font-semibold text-slate-700">Inaktiv</span>
+          {% endif %}
+          {% if employee.user.is_staff %}
+            <span class="rounded-full bg-primary-100 px-3 py-1 text-xs font-semibold text-primary-800">Verwaltungsrechte</span>
+          {% endif %}
+        </div>
+        <p class="mt-2 text-sm text-slate-500">{{ employee.user.email }}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="{% url 'employee_edit' employee.pk %}" hx-get="{% url 'employee_edit' employee.pk %}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="{{ employee.short_name }} bearbeiten" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Einstellungen bearbeiten</a>
+        <form method="post" action="{% url 'employee_toggle_active' employee.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100">{% if employee.user.is_active %}Deaktivieren{% else %}Aktivieren{% endif %}</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div class="mt-6 grid gap-6 md:grid-cols-2">
+    <section class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div>
+        <h2 class="text-lg font-bold text-slate-950">Arbeitszeiten</h2>
+        <p class="mt-1 text-xs text-slate-500">Aktueller Monat ({{ today|date:"F Y" }})</p>
+        <div class="mt-4 flex flex-wrap items-baseline gap-3">
+          <span class="text-3xl font-bold text-slate-950">{{ month_hours|floatformat:2 }} h</span>
+          {% if open_entry %}
+            {% if open_entry.active_break %}
+              <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">Aktuell in Pause (seit {{ open_entry.clock_in|date:"d.m. H:i" }} Uhr)</span>
+            {% else %}
+              <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Aktuell eingestempelt (seit {{ open_entry.clock_in|date:"d.m. H:i" }} Uhr)</span>
+            {% endif %}
+          {% else %}
+            <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Keine offene Schicht</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="mt-5 border-t border-slate-100 pt-4">
+        <a href="{% url 'employee_time_detail' employee.pk %}?year={{ today.year }}&month={{ today.month }}" class="inline-flex items-center text-sm font-semibold text-primary-700 hover:text-primary-900">Arbeitszeiten von {{ employee.short_name }} öffnen →</a>
+      </div>
+    </section>
+
+    <section class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div>
+        <h2 class="text-lg font-bold text-slate-950">Urlaub, Wünsche &amp; Krankmeldungen</h2>
+        <p class="mt-1 text-xs text-slate-500">Aktuelle und kommende genehmigte oder offene Abwesenheiten</p>
+        <ul class="mt-4 space-y-2">
+          {% for absence in absences %}
+            <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-sm">
+              <div>
+                <span class="font-semibold text-slate-900">{{ absence.get_absence_type_display }}</span>
+                <span class="text-slate-600">· {{ absence.start_date|date:"d.m.Y" }}{% if absence.end_date != absence.start_date %} – {{ absence.end_date|date:"d.m.Y" }}{% endif %}</span>
+                {% if absence.reason %}<p class="text-xs text-slate-500">{{ absence.reason }}</p>{% endif %}
+              </div>
+              {% if absence.status == 'APPROVED' %}
+                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Genehmigt</span>
+              {% else %}
+                <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Offen</span>
+              {% endif %}
+            </li>
+          {% empty %}
+            <li class="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-sm text-slate-500">Keine aktuellen oder kommenden Abwesenheiten.</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="mt-5 flex flex-wrap gap-4 border-t border-slate-100 pt-4">
+        <a href="{% url 'absence_board' %}?person={{ employee.pk }}" class="text-sm font-semibold text-primary-700 hover:text-primary-900">Wünsche &amp; Urlaub (gefiltert) →</a>
+        <a href="{% url 'sick_leave' %}?person={{ employee.pk }}" class="text-sm font-semibold text-primary-700 hover:text-primary-900">Krankmeldungen (gefiltert) →</a>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
+      <h2 class="text-lg font-bold text-slate-950">Planungs-Profil</h2>
+      <dl class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="sm:col-span-2 lg:col-span-3">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Fähigkeiten &amp; Präferenzen</dt>
+          <dd class="mt-2 flex flex-wrap gap-2">
+            {% for item in skill_items %}
+              <span class="inline-flex items-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
+                <span>{{ item.label }}</span>
+                <span class="rounded bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700">{{ item.preference }}</span>
+              </span>
+            {% empty %}
+              <span class="text-sm text-slate-500">Keine Fähigkeiten hinterlegt</span>
+            {% endfor %}
+          </dd>
+        </div>
+
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Mitarbeiterfrühstück (M)</dt>
+          <dd class="mt-1 text-sm font-medium text-slate-800">{% if employee.can_m %}Ja{% else %}Nein{% endif %}</dd>
+        </div>
+
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Nur Halbtags (bis 14 Uhr)</dt>
+          <dd class="mt-1 text-sm font-medium text-slate-800">{% if employee.only_half_day %}Ja{% else %}Nein{% endif %}</dd>
+        </div>
+
+        <div>
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Einsatzlimits</dt>
+          <dd class="mt-1 text-sm font-medium text-slate-800">Max. {{ employee.max_days_month }} Tage/Monat · Max. {{ employee.max_consecutive_days }} Tage am Stück</dd>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3">
+          <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Erlaubte Wochentage</dt>
+          <dd class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for day_name in allowed_weekday_names %}
+              <span class="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">{{ day_name }}</span>
+            {% empty %}
+              <span class="text-sm text-slate-500">Keine Wochentage ausgewählt</span>
+            {% endfor %}
+          </dd>
+        </div>
+
+        {% if employee.role_type == 'FERIE' %}
+          <div class="sm:col-span-2 lg:col-span-3">
+            <dt class="text-xs font-semibold uppercase tracking-wider text-slate-500">Aktuelle &amp; zukünftige Verfügbarkeitszeiträume</dt>
+            <dd class="mt-2 flex flex-wrap gap-2">
+              {% for period in upcoming_availability %}
+                <span class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-800">{{ period.start }} bis {{ period.end }}</span>
+              {% empty %}
+                <span class="text-sm text-slate-500">Keine aktuellen oder zukünftigen Zeiträume hinterlegt</span>
+              {% endfor %}
+            </dd>
+          </div>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:col-span-2">
+      <h2 class="text-lg font-bold text-slate-950">Geplante Wochenstunden</h2>
+      <p class="mt-1 text-sm text-slate-500">Änderungen gelten ab dem gewählten Stichtag und werden nicht auf frühere Zeiträume übertragen.</p>
+      <ul class="mt-4 divide-y divide-slate-100">
+        {% for change in hours_changes %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span class="text-sm font-medium text-slate-800">Ab {{ change.effective_from|date:"d.m.Y" }} → {{ change.weekly_hours|floatformat:2 }} h/Woche</span>
+            <form method="post" action="{% url 'weekly_hours_change_delete' employee.pk change.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">Löschen</button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="py-3 text-sm text-slate-500">Noch keine Stundenänderungen geplant.</li>
+        {% endfor %}
+      </ul>
+      <form method="post" action="{% url 'employee_detail' employee.pk %}" class="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
+        {% csrf_token %}
+        <input type="hidden" name="add_weekly_hours_change" value="1">
+        <div class="{% if hours_change_form.effective_from.errors %}form-field-error{% endif %}">
+          <label for="{{ hours_change_form.effective_from.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ hours_change_form.effective_from.label }}</label>
+          {{ hours_change_form.effective_from }}
+          {% for error in hours_change_form.effective_from.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="{% if hours_change_form.weekly_hours.errors %}form-field-error{% endif %}">
+          <label for="{{ hours_change_form.weekly_hours.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ hours_change_form.weekly_hours.label }}</label>
+          {{ hours_change_form.weekly_hours }}
+          {% for error in hours_change_form.weekly_hours.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+        <button type="submit" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 sm:col-span-2">+ Stundenänderung planen</button>
+      </form>
+    </section>
+  </div>
+</main>
+{% endblock %}

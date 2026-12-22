@@ -1,0 +1,2 @@
+{% extends "emails/base.html" %}
+{% block content %}<p>Deine Schichten für {{ monday|date:"d.m." }} bis {{ sunday|date:"d.m.Y" }}:</p>{% if shifts %}<ul>{% for shift in shifts %}<li>{{ shift.date|date:"l, d.m.Y" }}: {{ shift.display_code }}</li>{% endfor %}</ul>{% else %}<p>Keine Schichten eingetragen.</p>{% endif %}{% endblock %}

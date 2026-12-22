@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Abwesenheit eintragen{% else %}Abwesenheit bearbeiten{% endif %} – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-2xl space-y-4 px-4 py-8 sm:px-6">
+  <a href="{% url 'absence_board' %}" class="text-sm font-medium text-primary-700 hover:text-primary-900">← Zurück zur Übersicht</a>
+  {% include "absences/_absence_form_fields.html" %}
+</main>
+{% endblock %}

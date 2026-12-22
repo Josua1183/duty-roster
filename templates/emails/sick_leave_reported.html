@@ -1,0 +1,2 @@
+{% extends "emails/base.html" %}
+{% block content %}<p>{{ employee_name }} hat sich krankgemeldet.</p><p>Zeitraum: {{ start_date|date:"d.m.Y" }} bis {{ end_date|date:"d.m.Y" }}<br>Notiz: {{ reason }}</p>{% include "emails/_cta.html" %}{% endblock %}

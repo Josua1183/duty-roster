@@ -1,0 +1,14 @@
+<tr id="absence-row-{{ absence.pk }}" class="{% if absence.status == 'PENDING' %}bg-amber-50/40{% endif %} hover:bg-slate-50/70">
+  <td class="px-4 py-3 font-semibold text-slate-900">{{ absence.employee.short_name }}</td><td class="px-4 py-3"><span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">{{ absence.get_absence_type_display }}</span></td><td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ absence.start_date|date:'d.m.Y' }}{% if absence.end_date != absence.start_date %} – {{ absence.end_date|date:'d.m.Y' }}{% endif %}</td><td class="max-w-xs px-4 py-3 text-slate-600">{{ absence.reason|default:'—' }}</td><td class="px-4 py-3"><span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {% if absence.status == 'PENDING' %}bg-amber-100 text-amber-800{% elif absence.status == 'APPROVED' %}bg-emerald-100 text-emerald-800{% else %}bg-red-100 text-red-700{% endif %}">{{ absence.get_status_display }}</span></td>
+  <td class="px-4 py-3 text-right">
+    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+      {% if user.is_staff %}
+        {% if absence.status != 'APPROVED' %}<form method="post" action="{% url 'absence_approve' absence.pk %}" hx-post="{% url 'absence_approve' absence.pk %}" hx-target="#absence-row-{{ absence.pk }}" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700">✓ Akzeptieren</button></form>{% endif %}
+        {% if absence.status != 'REJECTED' %}<form method="post" action="{% url 'absence_reject' absence.pk %}" hx-post="{% url 'absence_reject' absence.pk %}" hx-target="#absence-row-{{ absence.pk }}" hx-swap="outerHTML">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100">✕ Ablehnen</button></form>{% endif %}
+        <a class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" href="{% url 'absence_edit' absence.pk %}" hx-get="{% url 'absence_edit' absence.pk %}?drawer=1&amp;next={{ next_url|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Abwesenheit bearbeiten">Bearbeiten</a>
+      {% elif absence.status == 'PENDING' %}
+        <form method="post" action="{% url 'absence_withdraw' absence.pk %}" hx-post="{% url 'absence_withdraw' absence.pk %}" hx-target="#absence-row-{{ absence.pk }}" hx-swap="delete">{% csrf_token %}<input type="hidden" name="next" value="{{ next_url }}"><button class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Zurückziehen</button></form>
+      {% endif %}
+    </div>
+  </td>
+</tr>

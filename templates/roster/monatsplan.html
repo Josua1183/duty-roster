@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}Dienstplan {{ month_name }} {{ year }} – {{ site_name }}{% endblock %}
+{% block extra_scripts %}
+<script>
+  (() => {
+    if (window.__uncoveredRequestClickBound) return;
+    window.__uncoveredRequestClickBound = true;
+
+    document.addEventListener('click', async (event) => {
+      if (!(event.target instanceof Element)) return;
+      const button = event.target.closest('[data-open-request]');
+      if (!button) return;
+      const modal = document.getElementById('uncovered-request-dialog');
+      if (!modal || !button.dataset.requestUrl) return;
+
+      const url = new URL(button.dataset.requestUrl, window.location.origin);
+      url.searchParams.set('date', button.dataset.date);
+      url.searchParams.set('code', button.dataset.code);
+      modal.innerHTML = '<div class="rounded-xl bg-white p-5">Lade passende Kandidaten …</div>';
+      if (!modal.open) modal.showModal();
+      try {
+        const response = await fetch(url, { headers: { 'HX-Request': 'true' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        modal.innerHTML = await response.text();
+      } catch (error) {
+        modal.innerHTML = '<div class="rounded-xl bg-white p-5 text-red-700">Kandidaten konnten nicht geladen werden. Bitte erneut versuchen.</div>';
+      }
+    });
+
+    const applyCompact = (enabled) => {
+      document.documentElement.classList.toggle('roster-compact', enabled);
+      const button = document.getElementById('roster-compact-toggle');
+      if (button) button.setAttribute('aria-pressed', String(enabled));
+    };
+    const bindCompactToggle = () => {
+      const button = document.getElementById('roster-compact-toggle');
+      if (!button || button.dataset.bound) return;
+      button.dataset.bound = 'true';
+      button.addEventListener('click', () => {
+        const enabled = !document.documentElement.classList.contains('roster-compact');
+        applyCompact(enabled);
+        try { localStorage.setItem('roster-compact', String(enabled)); } catch (_) {}
+      });
+    };
+    try { applyCompact(localStorage.getItem('roster-compact') === 'true'); } catch (_) {}
+    bindCompactToggle();
+    document.addEventListener('htmx:afterSwap', bindCompactToggle);
+  })();
+</script>
+{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Dienstplan</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">{{ month_name }} {{ year }}</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {% if roster %}{{ roster.get_status_display }}{% else %}Noch kein Plan berechnet – Tabelle direkt bearbeitbar{% endif %}
+        {% if roster and roster.is_published %} · <span class="font-medium text-emerald-700">Veröffentlicht</span>{% endif %}
+        {% if manual_edits_count %} · <span class="font-medium text-amber-700">{{ manual_edits_count }} manuelle Anpassung{{ manual_edits_count|pluralize:"en" }}</span>{% endif %}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{% url 'monatsplan_ansicht' year=prev_year month=prev_month %}">← {{ prev_month_name }}</a>
+      <a class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" href="{% url 'monatsplan_ansicht' year=next_year month=next_month %}">{{ next_month_name }} →</a>
+
+      {% if user.is_staff %}
+        {% if has_existing_plan %}
+          <button type="button" id="open-regenerate-modal" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">Neu generieren</button>
+        {% else %}
+          <form method="post" action="{% url 'trigger_solver' year=year month=month %}" class="generate-form">
+            {% csrf_token %}
+            {% if manual_edits_count > 0 %}<input type="hidden" name="preserve_manual" value="1">{% endif %}
+            <button type="submit" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Plan generieren</button>
+          </form>
+        {% endif %}
+        {% if has_existing_plan or has_any_shifts %}
+          <button type="button" id="open-clear-modal" class="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Plan leeren</button>
+        {% endif %}
+        {% if roster and has_existing_plan %}
+          <form method="post" action="{% url 'toggle_publish' year=year month=month %}">
+            {% csrf_token %}
+            <button type="submit" class="rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm {% if roster.is_published %}bg-slate-700 hover:bg-slate-800{% else %}bg-emerald-600 hover:bg-emerald-700{% endif %}">
+              {% if roster.is_published %}Verstecken{% else %}Veröffentlichen{% endif %}
+            </button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% if user.is_staff and open_gaps %}<section class="mb-5 rounded-xl border-2 border-red-300 bg-red-50 p-4"><h2 class="font-bold text-red-900">Offene Krankheitslücken in diesem Monat</h2><ul class="mt-2 flex flex-wrap gap-2">{% for gap in open_gaps %}<li class="rounded-lg bg-white px-3 py-2 text-sm font-semibold">{{ gap.date|date:'d.m.' }} · {{ gap.original_employee.short_name }} · {{ gap.display_shift }} — <a class="text-primary-700 underline" href="{% url 'home' %}">Ersatz-Assistent im Dashboard</a></li>{% endfor %}</ul></section>{% endif %}
+  {% if user.is_staff and uncovered_gaps %}<section id="open-uncovered-gaps" class="mb-5 rounded-xl border-2 border-amber-300 bg-amber-50 p-4"><h2 class="font-bold text-amber-900">Laufende Anfragen für offene Schichten</h2><ul class="mt-2 flex flex-wrap gap-2">{% for gap in uncovered_gaps %}<li id="uncovered-gap-{{ gap.pk }}" class="rounded-lg bg-white px-3 py-2 text-sm font-semibold">{{ gap.date|date:'d.m.' }} · {{ gap.display_shift }} · {{ gap.requests.count }} Helfer angefragt <form method="post" action="{% url 'gap_dismiss' gap.pk %}" hx-post="{% url 'gap_dismiss' gap.pk %}" hx-target="#uncovered-gap-{{ gap.pk }}" hx-swap="delete" hx-boost="false" class="inline">{% csrf_token %}<input type="hidden" name="next" value="{% url 'monatsplan_ansicht' year=year month=month %}"><input type="hidden" name="scope" value="roster"><button type="submit" class="ml-2 text-red-700 underline">Abbrechen</button></form></li>{% endfor %}</ul></section>{% endif %}
+
+
+  {% if roster and roster.status == 'CALCULATING' %}
+    <div id="roster-calculating-banner" class="mb-6 flex items-center gap-4 rounded-2xl border border-primary-200 bg-white p-6 shadow-sm">
+      <div class="h-10 w-10 animate-spin rounded-full border-4 border-primary-100 border-t-primary-600"></div>
+      <div>
+        <h2 class="font-semibold text-slate-900">Der Dienstplan wird berechnet …</h2>
+        <p class="text-sm text-slate-500">Diese Seite aktualisiert sich automatisch, sobald das Ergebnis vorliegt.</p>
+      </div>
+    </div>
+    <script>
+      (() => {
+      clearInterval(window._rosterStatusTimer);
+      window._rosterStatusTimer = setInterval(async () => {
+        try {
+          const r = await fetch("{% url 'roster_status_api' year=year month=month %}");
+          const d = await r.json();
+          if (d.status !== "CALCULATING") {
+            clearInterval(window._rosterStatusTimer);
+            window._rosterStatusTimer = null;
+            const detail = (d.error_message || '').trim();
+            const pending = d.status === 'FAILED'
+              ? { message: detail || 'Dienstplan-Berechnung fehlgeschlagen.', type: 'error' }
+              : detail
+                ? { message: 'Dienstplan berechnet, aber es sind noch Schichten offen.', type: 'warning' }
+                : { message: 'Dienstplan erfolgreich berechnet!', type: 'success' };
+            try { sessionStorage.setItem('pendingToast', JSON.stringify(pending)); } catch (_) {}
+            location.reload();
+          }
+        } catch (e) {}
+      }, 2500);
+      })();
+    </script>
+  {% elif user.is_staff and roster and roster.status == 'FAILED' %}
+    <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900 shadow-sm" role="alert">
+      <h2 class="font-semibold text-red-950">Dienstplan-Berechnung fehlgeschlagen</h2>
+      <p class="mt-1 whitespace-pre-line text-sm text-red-800">{{ roster.error_message|default:"Bei der Berechnung ist ein Fehler aufgetreten. Bitte Eingaben prüfen und erneut versuchen." }}</p>
+    </div>
+  {% endif %}
+
+  {% if not is_visible %}
+    <div class="mb-7 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      {% if no_ferie_assignment %}
+        <p class="text-sm text-slate-700">Du bist in diesem Monat nicht im Dienstplan eingeteilt.</p>
+      {% else %}
+        <h2 class="text-lg font-semibold text-slate-900">Der Dienstplan ist noch nicht veröffentlicht</h2>
+        <p class="mt-1 text-sm text-slate-600">Sobald die Leitung den Plan freigibt, kannst du hier deine Schichten sehen. Unten kannst du aber schon deine Wünsche eintragen.</p>
+      {% endif %}
+    </div>
+  {% elif not roster or roster.status != 'CALCULATING' %}
+    {% if current_profile %}
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          {% if view_mode == 'cards' %}
+            <span class="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white">Meine Schichten</span>
+            {% if not is_ferie %}<a href="?view=table" class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">Große Gesamtübersicht</a>{% endif %}
+          {% else %}
+            <a href="?view=cards" class="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">Meine Schichten</a>
+            <span class="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white">Große Gesamtübersicht</span>
+          {% endif %}
+        </div>
+        {% if view_mode != 'cards' %}<button type="button" id="roster-compact-toggle" aria-pressed="false" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Kompaktansicht</button>{% endif %}
+      </div>
+    {% endif %}
+
+    {% if view_mode == 'cards' and current_profile %}
+      <div class="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {% for day in my_days %}
+          <article class="rounded-2xl border {% if day.is_today %}border-primary-400 ring-2 ring-primary-100{% else %}border-slate-200{% endif %} bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-semibold text-slate-900">{{ day.date_label }}</h3>
+              <span class="rounded-lg px-3 py-1 text-xs {{ day.style_classes }}"{% if day.is_approved_free_wish %} title="Genehmigter Freiwunsch"{% endif %}>{{ day.display_code }}</span>
+            </div>
+            <p class="mt-2 font-medium text-slate-800">{{ day.headline }}</p>
+            {% for detail in day.details %}
+              <p class="text-sm text-slate-600">{{ detail }}</p>
+            {% endfor %}
+            {% if day.booking_groups %}
+              <div class="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
+                <span class="font-medium text-slate-700">{{ day.booking_groups }}</span> · {{ day.booking_guests }} Gäste{% if day.booking_info %} · {{ day.booking_info }}{% endif %}
+              </div>
+            {% endif %}
+          </article>
+        {% empty %}
+          <p class="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Keine Schichten vorhanden.</p>
+        {% endfor %}
+      </div>
+    {% else %}
+      <section class="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
+          <div>
+            <h2 class="font-semibold text-slate-900">Monatsübersicht {{ month_name }} {{ year }}</h2>
+            <p class="text-xs text-slate-500">
+              {% if user.is_staff %}
+                Klick auf eine Zelle = einzeln bearbeiten · Shift+Klick oder Shift gedrückt halten und über mehrere Zellen ziehen = gemeinsam auswählen und bearbeiten · Zelle auf eine andere Person am selben Tag ziehen = Dienste tauschen
+              {% else %}
+                Alle Schichten im Überblick
+              {% endif %}
+            </p>
+          </div>
+          {% if user.is_staff %}
+            <span class="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">Klick &amp; Drag-and-Drop aktiv</span>
+          {% endif %}
+        </div>
+
+        <div class="roster-wrap">
+          <table class="roster-table min-w-full text-xs" id="roster-table" data-swap-url="{% url 'swap_shift_api' year=year month=month %}" data-bulk-save-url="{% url 'bulk_save_shifts_api' year=year month=month %}" data-uncovered-request-url="{% url 'uncovered_request_create' year=year month=month %}">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="min-w-20 bg-slate-100 px-3 py-1.5 text-left font-semibold">Tag</th>
+                {% for emp in employees %}
+                  <th class="min-w-12 px-1 py-1.5 text-center font-semibold {% if emp.role_type == 'CHEF' %}bg-violet-100 text-violet-900{% elif emp.role_type == 'FEST' %}bg-blue-100 text-blue-900{% elif emp.role_type == 'PART_TIME' %}bg-cyan-100 text-cyan-900{% elif emp.role_type == 'FSJ' %}bg-emerald-100 text-emerald-900{% elif emp.role_type == 'AZUBI' %}bg-amber-100 text-amber-900{% elif emp.role_type == 'FERIE' %}bg-rose-100 text-rose-900{% elif emp.role_type == 'MINI' %}bg-slate-200 text-slate-800{% elif emp.role_type == 'ORT' %}bg-stone-100 text-stone-700{% else %}bg-slate-100 text-slate-700{% endif %}" title="{{ emp.get_role_type_display }}">{{ emp.short_name }}</th>
+                {% endfor %}
+                <th class="bg-slate-100 px-2.5 py-2 text-center font-semibold">Gäste</th>
+                <th class="bg-slate-100 px-2.5 py-2 text-left font-semibold">Gruppe</th>
+                <th class="bg-slate-100 px-2.5 py-2 text-left font-semibold">Info</th>
+                <th class="bg-slate-100 px-2.5 py-2 text-left font-semibold">Offen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for day in days_rows %}
+                <tr data-date="{{ day.date_iso }}" class="{% if day.is_weekend %}weekend-row{% endif %}{% if day.is_sunday %} sunday-row{% endif %}{% if day.group_changed %} group-change-row{% endif %}">
+                  <th class="whitespace-nowrap bg-white px-3 py-0.5 text-left font-semibold {% if day.is_today %}text-primary-700{% else %}text-slate-700{% endif %}{% if user.is_staff %} booking-day-trigger{% endif %}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" data-has-bookings="{{ day.has_bookings|yesno:'true,false' }}" data-bookings="{% for booking in day.bookings %}{{ booking.id }}:{{ booking.name|escape }}:{{ booking.edit_url }}{% if not forloop.last %}|{% endif %}{% endfor %}" tabindex="0" role="button" title="Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>
+                    {{ day.date_label }}
+                  </th>
+                  {% for cell in day.cells %}
+                    <td
+                      class="shift-cell px-1 py-0.5 text-center {{ cell.style_classes }} {% if user.is_staff %}cursor-pointer hover:ring-2 hover:ring-inset hover:ring-primary-400{% endif %}"
+                      {% if cell.is_approved_free_wish %}title="Genehmigter Freiwunsch"{% endif %}
+                      {% if user.is_staff %}
+                        draggable="true"
+                        data-edit-shift="1"
+                        data-date="{{ day.date_iso }}"
+                        data-employee-id="{{ cell.employee_id }}"
+                        data-employee-name="{{ cell.employee_name }}"
+                        data-availability="{{ cell.is_available|yesno:'true,false' }}"
+                        data-slot1="{{ cell.slot1 }}"
+                        data-slot2="{{ cell.slot2 }}"
+                        data-has-m="{{ cell.has_m|yesno:'true,false' }}"
+                        data-approved-free-wish="{{ cell.is_approved_free_wish|yesno:'true,false' }}"
+                        data-save-url="{% url 'save_shift_api' year=year month=month %}"
+                      {% endif %}
+                    ><span data-cell-label="1">{{ cell.display_code }}</span>{% if cell.is_manually_edited %}<span data-manual-mark="1" class="text-[0.6rem] align-super leading-none" title="Manuell bearbeitet"> ✎</span>{% endif %}</td>
+                  {% endfor %}
+                  <td class="whitespace-nowrap px-2.5 py-0.5 text-center text-slate-700{% if user.is_staff %} booking-day-trigger{% endif %}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_guests|default:'' }}</td>
+                  <td class="min-w-28 px-2.5 py-0.5 text-slate-800{% if user.is_staff %} booking-day-trigger{% endif %}" title="{{ day.booking_groups }}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="{{ day.booking_groups }} — Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_groups }}</td>
+                  <td class="min-w-28 px-2.5 py-0.5 text-slate-500{% if user.is_staff %} booking-day-trigger{% endif %}" title="{{ day.booking_info }}" {% if user.is_staff %}data-booking-start="{{ day.date_iso }}" tabindex="0" role="button" title="{{ day.booking_info }} — Buchung für diesen Tag anlegen oder bearbeiten"{% endif %}>{{ day.booking_info }}</td>
+                  <td class="whitespace-nowrap px-2.5 py-0.5 font-semibold text-red-700" data-uncovered-cell="1">{% if user.is_staff %}{% for item in day.uncovered_items %}{% if item.code in "K S FD KL H HL HR" %}{% for unit in item.request_units %}<button type="button" class="mr-1 rounded px-1 hover:bg-red-100 hover:underline" data-open-request data-date="{{ day.date_iso }}" data-code="{{ item.code }}" data-request-url="{% url 'uncovered_request_create' year=year month=month %}" aria-label="{{ item.code }} offene Schicht am {{ day.date|date:'d.m.' }} anfragen">{{ item.code }}</button>{% endfor %}{% else %}{{ item.label }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ day.uncovered_str }}{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endif %}
+
+    {% include "roster/_shift_legend_and_modals.html" %}
+    <dialog id="uncovered-request-dialog" class="w-full max-w-lg rounded-2xl bg-transparent p-0 backdrop:bg-slate-950/40" aria-label="Offene Schicht anfragen"></dialog>
+  {% endif %}
+
+  {% if user.is_staff %}{% include "roster/_booking_quick_wizard.html" %}{% endif %}
+
+  <section id="absence-board" class="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Urlaub, Schule &amp; Freiwünsche</h2>
+        <p class="mt-0.5 text-xs text-slate-500">
+          {% if user.is_staff %}
+            Offene Wünsche direkt akzeptieren oder ablehnen – oder Urlaub, Schule &amp; Krankheit direkt für Personen eintragen.
+          {% else %}
+            Trag hier deine Freiwünsche und Urlaubswünsche ein. Die Leitung sieht sie sofort und kann sie freigeben.
+          {% endif %}
+        </p>
+      </div>
+      <a class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100" href="{% url 'absence_board' %}">Alle Monate öffnen →</a>
+    </div>
+
+    <div class="grid gap-6 p-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(19rem,0.85fr)]">
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <th class="pb-2.5 pr-4">Person</th>
+              <th class="pb-2.5 pr-4">Art &amp; Zeitraum</th>
+              <th class="pb-2.5 pr-4">Bemerkung</th>
+              <th class="pb-2.5 pr-4">Status</th>
+              <th class="pb-2.5 text-right">Aktionen</th>
+            </tr>
+          </thead>
+          <tbody id="absence-board-rows" class="divide-y divide-slate-100">
+            {% for absence in month_absences %}
+              {% include "absences/_absence_row.html" with absence=absence next_url=request.get_full_path %}
+
+            {% empty %}
+              <tr>
+                <td colspan="5" class="py-8 text-center text-sm text-slate-500">
+                  {% if user.is_staff %}Noch keine Wünsche oder Abwesenheiten für {{ month_name }} {{ year }}.{% else %}Du hast für {{ month_name }} {{ year }} noch keine Wünsche eingetragen.{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if not user.is_staff and wish_blocks %}
+        <aside class="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3" role="note">
+          <h3 class="text-xs font-semibold text-amber-900">Aktuelle und kommende Freiwunschsperren</h3>
+          <ul class="mt-1 space-y-0.5 text-xs text-amber-800">
+            {% for block in wish_blocks %}
+              <li>{{ block.start_date|date:'d.m.Y' }} – {{ block.end_date|date:'d.m.Y' }}{% if block.reason %}: {{ block.reason }}{% endif %}{% if block.block_vacation %} (auch Urlaubswünsche gesperrt){% endif %}</li>
+            {% endfor %}
+          </ul>
+        </aside>
+      {% endif %}
+
+      <form method="post" action="{% url 'absence_board' %}" hx-post="{% url 'absence_board' %}" hx-target="#absence-board-rows" hx-swap="beforeend" class="app-form space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'monatsplan_ansicht' year=year month=month %}#absence-board">
+        <h3 class="text-sm font-semibold text-slate-900">
+          {% if user.is_staff %}Urlaub, Schule &amp; Co. direkt eintragen{% else %}Freiwunsch / Urlaub eintragen{% endif %}
+        </h3>
+        {% for field in absence_quick_form %}
+          {% if not field.is_hidden %}
+            <div>
+              <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-700">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+            </div>
+          {% else %}
+            {{ field }}
+          {% endif %}
+        {% endfor %}
+        <button type="submit" class="w-full rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
+          {% if user.is_staff %}Direkt genehmigt speichern{% else %}Wunsch absenden{% endif %}
+        </button>
+      </form>
+    </div>
+  </section>
+</main>
+{% endblock %}

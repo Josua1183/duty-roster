@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% load sorting %}
+{% block title %}Wünsche, Urlaub &amp; Schule – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Abwesenheiten &amp; Wünsche</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">Urlaub, Schule &amp; Freiwünsche</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        {% if user.is_staff %}
+          Offene Wünsche direkt in der Tabelle akzeptieren oder ablehnen – und Urlaub, Schule oder Krankheit sofort eintragen.
+        {% else %}
+          Trage hier deine Freiwünsche, Urlaubswünsche oder Schultermine ein. Du siehst jederzeit den aktuellen Status.
+        {% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      {% if user.is_staff %}
+        <a href="{% url 'wish_block_manage' %}?drawer=1" hx-get="{% url 'wish_block_manage' %}?drawer=1" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Freiwunschsperren" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 shadow-sm hover:bg-amber-100">Freiwunschsperren ({{ wish_block_count }})</a>
+        <a href="{% url 'absence_create' %}" hx-get="{% url 'absence_create' %}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Abwesenheit eintragen" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">+ Abwesenheit eintragen</a>
+      {% endif %}
+      <a href="{% url 'monatsplan_aktuell' %}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">← Zum Dienstplan</a>
+    </div>
+  </div>
+
+  {% if not user.is_staff %}
+  {% if wish_blocks %}
+  <aside class="mb-4 rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3" role="note">
+    <h2 class="text-xs font-semibold text-amber-900">Aktuelle und kommende Freiwunschsperren</h2>
+    <ul class="mt-1 space-y-0.5 text-xs text-amber-800">
+      {% for block in wish_blocks %}
+        <li>{{ block.start_date|date:'d.m.Y' }} – {{ block.end_date|date:'d.m.Y' }}{% if block.reason %}: {{ block.reason }}{% endif %}{% if block.block_vacation %} (auch Urlaubswünsche gesperrt){% endif %}</li>
+      {% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
+  <section id="absence-create-form" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <h2 class="mb-3 text-sm font-semibold text-slate-900">Neuen Freiwunsch / Urlaubswunsch eintragen</h2>
+    <form method="post" action="{% url 'absence_board' %}" hx-post="{% url 'absence_board' %}" hx-target="#absence-list-body" hx-swap="beforeend" class="app-form grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+      {% csrf_token %}
+      {% for field in quick_form %}
+        {% if not field.is_hidden %}
+          <div class="{% if field.name == 'reason' %}lg:col-span-2{% endif %}">
+            <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-medium text-slate-700">{% if field.name == 'employee' %}Mitarbeiter{% elif field.name == 'absence_type' %}Art{% else %}{{ field.label }}{% endif %}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+          </div>
+        {% else %}
+          {{ field }}
+        {% endif %}
+      {% endfor %}
+      <div>
+        <button type="submit" class="w-full rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">
+          {% if user.is_staff %}Eintragen{% else %}Wunsch absenden{% endif %}
+        </button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2" aria-label="Filter">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div><p class="text-xs text-slate-500">Standardmäßig werden nur Einträge ab heute angezeigt.</p></div>
+      <span id="absence-filter-badge">
+        {% if has_active_filters %}
+          <span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Filter aktiv</span>
+        {% endif %}
+      </span>
+    </div>
+    <form method="get" action="{% url 'absence_board' %}" hx-get="{% url 'absence_board' %}" hx-target="#absence-results" hx-select="#absence-results" hx-select-oob="#absence-filter-badge,#absence-filter-reset" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#absence-filter-indicator" data-auto-filter class="app-form grid grid-cols-1 gap-3 sm:grid-cols-2 {% if user.is_staff %}lg:grid-cols-5{% else %}lg:grid-cols-4{% endif %} lg:items-end">
+      {% if user.is_staff %}
+        <div>
+          <label for="person" class="mb-1 block text-xs font-semibold text-slate-700">Person</label>
+          <select id="person" name="person">
+            <option value="">Alle Personen</option>
+            {% for employee in employees %}
+              <option value="{{ employee.pk }}" {% if selected_person == employee.pk|stringformat:'s' %}selected{% endif %}>{{ employee.short_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+      <div>
+        <label for="type" class="mb-1 block text-xs font-semibold text-slate-700">Art</label>
+        <select id="type" name="type">
+          <option value="">Alle Arten</option>
+          {% for tcode, tlabel in type_choices %}
+            <option value="{{ tcode }}" {% if selected_type == tcode %}selected{% endif %}>{{ tlabel }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="status" class="mb-1 block text-xs font-semibold text-slate-700">Status</label>
+        <select id="status" name="status">
+          <option value="">Alle Status</option>
+          {% for code, label in status_choices %}
+            <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="current" class="mb-1 block text-xs font-semibold text-slate-700">Zeitraum</label>
+        <select id="current" name="current">
+          <option value="1" {% if current_period == '1' %}selected{% endif %}>Aktiv &amp; zukünftig</option>
+          <option value="2" {% if current_period == '2' %}selected{% endif %}>Aktueller Monat &amp; zukünftig</option>
+          <option value="0" {% if current_period == '0' %}selected{% endif %}>Alle (inkl. vergangene)</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="sr-only">Filtern</button>
+        <span id="absence-filter-reset" hx-disinherit="*">
+          {% if has_active_filters %}
+            <a href="{% url 'absence_board' %}" hx-boost="true" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Zurücksetzen</a>
+          {% endif %}
+        </span>
+        <span id="absence-filter-indicator" class="htmx-indicator text-xs text-slate-400" aria-live="polite">Lädt …</span>
+      </div>
+    </form>
+  </section>
+
+  <!-- Tabelle -->
+  <div id="absence-results" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-3"><a href="{% sort_url 'employee' %}" hx-get="{% sort_url 'employee' %}" hx-target="#absence-results" hx-select="#absence-results" hx-swap="outerHTML" hx-push-url="true">Mitarbeiter{% if sort_key == 'employee' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'type' %}" hx-get="{% sort_url 'type' %}" hx-target="#absence-results" hx-select="#absence-results" hx-swap="outerHTML" hx-push-url="true">Art{% if sort_key == 'type' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'period' %}" hx-get="{% sort_url 'period' %}" hx-target="#absence-results" hx-select="#absence-results" hx-swap="outerHTML" hx-push-url="true">Zeitraum{% if sort_key == 'period' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3">Bemerkung</th>
+            <th class="px-4 py-3"><a href="{% sort_url 'status' %}" hx-get="{% sort_url 'status' %}" hx-target="#absence-results" hx-select="#absence-results" hx-swap="outerHTML" hx-push-url="true">Status{% if sort_key == 'status' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3 text-right">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody id="absence-list-body" class="divide-y divide-slate-100">
+          {% for absence in absences %}
+            {% include "absences/_absence_row.html" with absence=absence next_url=request.get_full_path %}
+
+          {% empty %}
+            <tr>
+              <td colspan="6" class="px-4 py-10 text-center text-sm text-slate-500">Keine Einträge vorhanden.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+{% endblock %}

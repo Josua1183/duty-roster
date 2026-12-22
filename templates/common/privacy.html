@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Datenschutz – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+  <a href="{% url 'login' %}" class="mb-6 inline-block text-sm text-primary-700 hover:underline">← Zurück</a>
+  <header class="mb-8"><p class="text-sm text-slate-600">{{ org_name }}</p><h1 class="text-3xl font-bold">Datenschutzhinweise</h1></header>
+  <p class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 font-semibold text-amber-950">Vor Produktiveinsatz an eigene Organisation anpassen! Diese allgemeine Vorlage ist keine Rechtsberatung.</p>
+  <article class="space-y-7 rounded-xl border border-slate-200 bg-white p-6 leading-relaxed shadow-sm sm:p-8">
+    <section><h2 class="mb-2 text-xl font-semibold">Verantwortliche Stelle</h2><p>Verantwortlich für die Verarbeitung personenbezogener Daten ist {{ org_name }}. Ergänzen Sie hier die vollständigen Kontaktdaten der verantwortlichen Stelle sowie gegebenenfalls die Angaben eines Datenschutzbeauftragten.{% if imprint_url %} Weitere Angaben finden Sie im <a class="text-primary-700 underline" href="{{ imprint_url }}" target="_blank" rel="noopener noreferrer" hx-boost="false">Impressum</a>.{% endif %}{% if contact_email %} Kontakt: <a href="mailto:{{ contact_email }}" class="text-primary-700 underline">{{ contact_email }}</a>.{% endif %}</p></section>
+    <section><h2 class="mb-2 text-xl font-semibold">Hosting und Server-Logfiles</h2><p>Die Anwendung wird {{ privacy_hosting_info }} betrieben. Dabei können technische Zugriffsdaten wie IP-Adresse, Zeitpunkt, angeforderte Ressource und Browserinformationen in Server-Logfiles verarbeitet werden. Bitte tragen Sie hier Hosting-Anbieter, Standort, Aufbewahrungsdauer und gegebenenfalls Auftragsverarbeiter Ihrer Installation ein.</p></section>
+    <section><h2 class="mb-2 text-xl font-semibold">Zwecke und Datenkategorien</h2><p>Je nach aktivierten Funktionen verarbeitet die Anwendung Konto- und Kontaktdaten, Dienstplan- und Verfügbarkeitsdaten, Abwesenheiten, Arbeitszeit-Einträge, Buchungs- und Gruppeninformationen sowie technische Protokolle und Benachrichtigungsdaten. Legen Sie für Ihre Organisation die erforderlichen Zwecke, Rechtsgrundlagen nach DSGVO und Aufbewahrungsfristen fest.</p></section>
+    <section><h2 class="mb-2 text-xl font-semibold">Cookies, E-Mail und Push</h2><p>Für Anmeldung und Schutz vor gefälschten Anfragen werden technisch erforderliche Cookies genutzt. Bei eingerichteten Funktionen können E-Mails und Web-Push-Mitteilungen versendet werden. Externe Dienste, Analyse oder zusätzliche Datenübermittlungen sind von der jeweiligen Installation abhängig und müssen hier dokumentiert werden.</p></section>
+    <section><h2 class="mb-2 text-xl font-semibold">Ihre Rechte</h2><p>Betroffene Personen haben nach Maßgabe der gesetzlichen Voraussetzungen Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und Datenübertragbarkeit sowie ein Beschwerderecht bei einer Datenschutzaufsichtsbehörde. Ergänzen Sie Kontakt und Verfahren für Datenschutzanfragen und berücksichtigen Sie gesetzliche Aufbewahrungspflichten.</p></section>
+  </article>
+</main>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Allgemeine Einstellungen · {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  <div class="mb-6">
+    <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Verwaltung</p>
+    <h1 class="mt-1 text-2xl font-bold text-slate-950">Allgemeine Einstellungen</h1>
+    <p class="mt-1 text-sm text-slate-500">Globale Zeiterfassung und Standardwerte für neu angelegte Mitarbeitende.</p>
+  </div>
+  <form method="post" class="app-form space-y-5">
+    {% csrf_token %}
+    {% if form.errors or form.non_field_errors %}<div data-form-error-banner class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">Bitte prüfe die markierten Felder.</div>{% endif %}
+    <div class="grid gap-4 lg:grid-cols-2">
+      <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div><h2 class="text-base font-semibold text-slate-900">Zeiterfassung</h2><p class="mt-1 text-xs text-slate-500">Gilt nur für Mitarbeitende ohne individuelles Eintrittsdatum.</p></div>
+        <div class="{% if form.timekeeping_start_date.errors %}form-field-error{% endif %}">
+          <label for="{{ form.timekeeping_start_date.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ form.timekeeping_start_date.label }}</label>
+          {{ form.timekeeping_start_date }}
+          {% if form.timekeeping_start_date.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.timekeeping_start_date.help_text }}</p>{% endif %}
+          {% for error in form.timekeeping_start_date.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+      </section>
+      <section class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div><h2 class="text-base font-semibold text-slate-900">Standards für neue Mitarbeitende</h2><p class="mt-1 text-xs text-slate-500">Diese Werte werden bei der Neuanlage vorausgefüllt.</p></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% for field in form %}
+            {% if field.name != "timekeeping_start_date" %}
+              <div class="{% if field.errors %}form-field-error{% endif %}">
+                <label for="{{ field.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+                {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+    <div class="flex justify-end"><button type="submit" class="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button></div>
+  </form>
+
+  <section class="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div><h2 class="text-base font-semibold text-slate-900">Schulferien (BW)</h2><p class="mt-1 text-xs text-slate-500">Ferienzeiträume, in denen pausierte Sperrwünsche nicht berücksichtigt werden.</p></div>
+    {% if school_holidays %}
+      <ul class="divide-y divide-slate-100">
+        {% for holiday in school_holidays %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span class="text-sm font-medium text-slate-800">{{ holiday.name }} <span class="font-normal text-slate-500">· {{ holiday.start_date|date:"d.m.Y" }}–{{ holiday.end_date|date:"d.m.Y" }}</span></span>
+            <form method="post">
+              {% csrf_token %}<input type="hidden" name="action" value="delete_school_holiday"><input type="hidden" name="school_holiday_id" value="{{ holiday.pk }}">
+              <button type="submit" class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">Löschen</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-slate-500">Noch keine Schulferien eingetragen.</p>
+    {% endif %}
+    <form method="post" class="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-4 sm:items-end">
+      {% csrf_token %}<input type="hidden" name="action" value="add_school_holiday">
+      {% for field in holiday_form %}
+        <div class="{% if field.errors %}form-field-error{% endif %}">
+          <label for="{{ field.id_for_label }}" class="mb-1.5 block text-xs font-medium text-slate-700">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Ferien hinzufügen</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

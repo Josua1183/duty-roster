@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load sorting %}
+{% block title %}{% if is_manager %}Krankmeldungen{% else %}Krankmelden{% endif %} – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-red-600">{% if is_manager %}Personalübersicht{% else %}Schnellmeldung{% endif %}</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">{% if is_manager %}Krankmeldungen{% else %}Krankmelden{% endif %}</h1>
+      <p class="mt-1 text-sm text-slate-500">{% if is_manager %}Aktive Meldungen prüfen, bestätigen oder bei Bedarf stornieren.{% else %}Die Meldung wird sofort im Dienstplan berücksichtigt. Die Leitung wird automatisch informiert.{% endif %}</p>
+    </div>
+    {% if is_manager %}<a href="{% url 'absence_board' %}" class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Wünsche &amp; Urlaub →</a>{% endif %}
+  </div>
+
+  {% if not is_manager %}
+    <section class="rounded-2xl border border-red-200 bg-white {% if simple_mode_active %}p-5{% else %}p-6{% endif %} shadow-sm"><form method="post" class="app-form grid gap-5 {% if not simple_mode_active %}sm:grid-cols-2{% endif %}">{% csrf_token %}{% for field in form %}<div class="{% if field.name == 'reason' and not simple_mode_active %}sm:col-span-2{% endif %}"><label for="{{ field.id_for_label }}" class="mb-2 block {% if simple_mode_active %}text-lg{% else %}text-sm{% endif %} font-semibold text-slate-700">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="mt-2 text-base text-red-700">{{ error }}</p>{% endfor %}</div>{% endfor %}<div class="{% if not simple_mode_active %}sm:col-span-2{% endif %} pt-2"><button type="submit" class="min-h-16 w-full rounded-xl bg-red-700 px-5 py-4 {% if simple_mode_active %}text-lg{% else %}text-sm{% endif %} font-bold text-white shadow-sm hover:bg-red-800">Krankmeldung absenden</button></div></form></section>
+    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h2 class="mb-2 text-sm font-semibold text-slate-900">Deine aktuellen & zukünftigen Krankmeldungen</h2><div class="divide-y divide-slate-100">{% for absence in my_sick_leaves %}<div class="flex flex-wrap justify-between gap-2 py-2 text-sm"><div><span class="font-medium">{{ absence.start_date|date:'d.m.Y' }} – {{ absence.end_date|date:'d.m.Y' }}</span>{% if absence.reason %}<span class="ml-2 text-slate-500">{{ absence.reason }}</span>{% endif %}</div><span class="text-xs {% if absence.acknowledged_by_staff %}text-emerald-700{% else %}text-amber-700{% endif %}">{% if absence.acknowledged_by_staff %}Von der Leitung zur Kenntnis genommen{% else %}Noch nicht von der Leitung zur Kenntnis genommen{% endif %}</span></div>{% empty %}<p class="py-2 text-sm text-slate-500">Keine aktuellen oder zukünftigen Krankmeldungen.</p>{% endfor %}</div></section>
+  {% else %}
+    <section class="mb-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
+      <h2 class="mb-3 text-lg font-semibold text-slate-900">Krankmeldung erstellen</h2>
+      <form method="post" class="app-form grid gap-4 sm:grid-cols-2">{% csrf_token %}{% for field in form %}<div class="{% if field.name == 'reason' %}sm:col-span-2{% endif %}"><label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}</div>{% endfor %}<div class="sm:col-span-2"><button type="submit" class="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700">Krankmeldung erstellen</button></div></form>
+    </section>
+    <section class="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2" aria-label="Filter">
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Filter</h2>
+          <p class="text-xs text-slate-500">Standardmäßig werden nur Meldungen mit Enddatum ab heute angezeigt.</p>
+        </div>
+        <span id="sick-leave-filter-badge">
+          {% if has_active_filters %}
+            <span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Filter aktiv</span>
+          {% endif %}
+        </span>
+      </div>
+      <form method="get" action="{% url 'sick_leave' %}" hx-get="{% url 'sick_leave' %}" hx-target="#sick-leave-results" hx-select="#sick-leave-results" hx-select-oob="#sick-leave-filter-badge,#sick-leave-filter-reset" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#sick-leave-filter-indicator" data-auto-filter class="app-form flex flex-wrap items-end gap-3">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700" for="person">Person</label>
+          <select id="person" name="person">
+            <option value="">Alle Personen</option>
+            {% for employee in employees %}
+              <option value="{{ employee.pk }}" {% if selected_person == employee.pk|stringformat:'s' %}selected{% endif %}>{{ employee.short_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700" for="acknowledged">Status</label>
+          <select id="acknowledged" name="acknowledged">
+            <option value="">Alle Meldungen</option>
+            <option value="no" {% if selected_acknowledged == 'no' %}selected{% endif %}>Neu / nicht bestätigt</option>
+            <option value="yes" {% if selected_acknowledged == 'yes' %}selected{% endif %}>Zur Kenntnis genommen</option>
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-slate-700" for="current">Zeitraum</label>
+          <select id="current" name="current">
+            <option value="1" {% if current_period == '1' %}selected{% endif %}>Aktiv &amp; zukünftig</option>
+            <option value="2" {% if current_period == '2' %}selected{% endif %}>Aktueller Monat &amp; zukünftig</option>
+            <option value="0" {% if current_period == '0' %}selected{% endif %}>Alle (inkl. vergangene)</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="sr-only">Filtern</button>
+          <span id="sick-leave-filter-reset" hx-disinherit="*">
+            {% if has_active_filters %}
+              <a href="{% url 'sick_leave' %}" hx-boost="true" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Zurücksetzen</a>
+            {% endif %}
+          </span>
+          <span id="sick-leave-filter-indicator" class="htmx-indicator text-xs text-slate-400" aria-live="polite">Lädt …</span>
+        </div>
+      </form>
+    </section>
+    <section id="sick-leave-results" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="border-b border-slate-100 px-5 py-4"><h2 class="font-semibold text-slate-950">Gefundene Krankmeldungen</h2><nav class="mt-2 flex flex-wrap gap-3 text-xs font-semibold"><a class="rounded px-2 py-1" href="{% sort_url 'employee' %}" hx-get="{% sort_url 'employee' %}" hx-target="#sick-leave-results" hx-select="#sick-leave-results" hx-swap="outerHTML" hx-push-url="true">Mitarbeiter{% if sort_key == 'employee' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a><a class="rounded px-2 py-1" href="{% sort_url 'period' %}" hx-get="{% sort_url 'period' %}" hx-target="#sick-leave-results" hx-select="#sick-leave-results" hx-swap="outerHTML" hx-push-url="true">Zeitraum{% if sort_key == 'period' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a><a class="rounded px-2 py-1" href="{% sort_url 'status' %}" hx-get="{% sort_url 'status' %}" hx-target="#sick-leave-results" hx-select="#sick-leave-results" hx-swap="outerHTML" hx-push-url="true">Status{% if sort_key == 'status' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></nav></div><div class="divide-y divide-slate-100">{% for absence in sick_leaves %}{% include "absences/_sick_leave_card.html" with absence=absence next_url=request.get_full_path %}{% empty %}<p class="p-8 text-center text-sm text-slate-500">Für die gewählten Filter gibt es keine Krankmeldungen.</p>{% endfor %}</div></section>
+  {% endif %}
+</main>
+{% endblock %}

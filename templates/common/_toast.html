@@ -1,0 +1,5 @@
+<div class="toast-message pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl transition-opacity duration-300 {% if toast_type == 'error' or toast_type == 'warning' %}border-red-300 bg-red-700 text-white{% elif toast_type == 'success' %}border-emerald-700 bg-emerald-800 text-white{% else %}border-slate-700 bg-slate-800 text-white{% endif %}" data-toast-type="{{ toast_type }}" role="{% if toast_type == 'error' or toast_type == 'warning' %}alert{% else %}status{% endif %}">
+  {% if toast_type == 'success' or toast_type == 'info' %}<span class="mt-0.5 shrink-0" aria-hidden="true">✓</span>{% endif %}
+  <span class="min-w-0 flex-1">{{ message }}</span>
+  <button type="button" class="toast-close -mr-1 -mt-1 rounded-md px-1.5 text-xl leading-6 text-white/80 hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white" aria-label="Meldung schließen">×</button>
+</div>

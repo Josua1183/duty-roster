@@ -1,0 +1,33 @@
+<div class="grid gap-4 sm:grid-cols-2">
+  <div class="{% if form.short_name.errors %}form-field-error{% endif %}">
+    <label for="{{ form.short_name.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ form.short_name.label }}</label>
+    {{ form.short_name }}
+    {% if form.short_name.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.short_name.help_text }}</p>{% endif %}
+    {% for error in form.short_name.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="{% if form.birth_date.errors %}form-field-error{% endif %}">
+    <label for="{{ form.birth_date.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ form.birth_date.label }}</label>
+    {{ form.birth_date }}
+    {% for error in form.birth_date.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="{% if form.email.errors %}form-field-error{% endif %}">
+    <label for="{{ form.email.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ form.email.label }}</label>
+    {{ form.email }}
+    {% if form.email.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.email.help_text }}</p>{% endif %}
+    {% for error in form.email.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="{% if form.role_type.errors %}form-field-error{% endif %}">
+    <label for="{{ form.role_type.id_for_label }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ form.role_type.label }}</label>
+    {{ form.role_type }}
+    {% if form.role_type.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.role_type.help_text }}</p>{% endif %}
+    {% for error in form.role_type.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="sm:col-span-2 {% if form.is_staff.errors %}form-field-error{% endif %}">
+    <label class="flex cursor-pointer items-center gap-2.5 rounded-xl bg-slate-50 p-3 text-sm font-medium text-slate-800">
+      {{ form.is_staff }}
+      <span>{{ form.is_staff.label }}</span>
+    </label>
+    {% if form.is_staff.help_text %}<p class="mt-1 text-xs text-slate-500">{{ form.is_staff.help_text }}</p>{% endif %}
+    {% for error in form.is_staff.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+</div>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Mein Profil – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+  <h1 class="text-3xl font-bold tracking-tight text-slate-950">Mein Profil</h1>
+  <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <h2 class="text-lg font-semibold">Persönliche Daten</h2>
+    <dl class="mt-4 grid gap-3 sm:grid-cols-2"><div><dt class="text-xs font-semibold uppercase text-slate-500">Name</dt><dd class="mt-1 text-sm">{{ profile.short_name }}</dd></div><div><dt class="text-xs font-semibold uppercase text-slate-500">E-Mail</dt><dd class="mt-1 text-sm">{{ request.user.email }}</dd></div></dl>
+    <a href="{% url 'password_change' %}" class="mt-5 inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold hover:bg-slate-50">Passwort ändern</a>
+    {% if not request.user.is_staff %}
+      <form method="post" action="{% url 'simple_mode_toggle' %}" hx-boost="false" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" class="rounded-xl border border-primary-300 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">{% if simple_mode_active %}Zur Vollansicht wechseln{% else %}Zur einfachen Handy-Ansicht wechseln{% endif %}</button>
+      </form>
+    {% endif %}
+  </section>
+  <div class="mt-6">
+    {% include "common/_pwa_install_guide.html" with guide_location="profile" %}
+  </div>
+  <section class="mt-6 rounded-2xl border border-primary-200 bg-primary-50 p-6 shadow-sm" aria-labelledby="push-notifications-heading">
+    <h2 id="push-notifications-heading" class="text-lg font-semibold">Handy-Benachrichtigungen (Push)</h2>
+    <p class="mt-2 text-sm text-slate-700">Erhalte wichtige Hinweise direkt auf diesem Gerät. Push lässt sich jederzeit hier wieder deaktivieren.</p>
+    <div class="mt-4" data-push-panel data-public-key="{{ vapid_public_key }}" data-subscribe-url="{% url 'push_subscribe' %}" data-unsubscribe-url="{% url 'push_unsubscribe' %}" data-test-url="{% url 'push_test' %}">
+      {{ push_subscription_endpoints|json_script:"push-subscription-endpoints" }}
+      <p class="text-sm text-slate-700" data-push-status role="status" aria-live="polite">Prüfe den Push-Status dieses Geräts …</p>
+      <p class="mt-2 text-sm text-amber-900" data-push-blocked hidden>Benachrichtigungen sind blockiert. Bitte ändere die Berechtigung in den Einstellungen deines Browsers.</p>
+      <p class="mt-2 text-sm text-amber-900" data-push-iphone-hint hidden>Hinweis für iPhone: Bitte tippe zuerst im Browser auf Teilen → ‚Zum Home-Bildschirm‘, öffne die App von dort und aktiviere dann hier Push.</p>
+      <p class="mt-2 text-sm text-slate-600" data-push-unavailable hidden>Push ist auf diesem Gerät derzeit nicht verfügbar oder noch nicht konfiguriert.</p>
+      <div class="mt-3 flex flex-wrap gap-2" data-push-actions>
+        <button type="button" data-push-enable class="rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-800">🔔 Push auf diesem Gerät aktivieren</button>
+        <div class="hidden flex flex-wrap gap-2" data-push-active>
+          <span class="self-center text-sm font-semibold text-emerald-800">Dieses Gerät ist verknüpft</span>
+          <button type="button" data-push-test class="rounded-xl border border-primary-300 bg-white px-4 py-2.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">Test-Push senden</button>
+          <button type="button" data-push-disable class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100">Deaktivieren</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <h2 class="text-lg font-semibold">E-Mail-Benachrichtigungen</h2>
+    <form method="post" class="mt-4 space-y-4 app-form">{% csrf_token %}
+      {% for field in form %}<label class="flex items-start gap-3 rounded-xl border border-slate-100 p-3"><span class="mt-0.5">{{ field }}</span><span><span class="block text-sm font-medium">{{ field.label }}</span>{% if field.name == 'email_weekly_summary' %}<span class="block text-xs text-slate-500">Sonntags für Montag bis Sonntag der kommenden Woche.</span>{% endif %}</span></label>{% endfor %}
+      <button class="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">Einstellungen speichern</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

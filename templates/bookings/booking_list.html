@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load sorting %}
+{% block title %}Buchungen &amp; Freizeiten – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+  <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-primary-600">Planung</p>
+      <h1 class="mt-0.5 text-3xl font-bold tracking-tight text-slate-950">Buchungen &amp; Freizeiten</h1>
+      <p class="mt-1 text-sm text-slate-500">Gruppenaufenthalte und Gästeplanung</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{% url 'booking_year_plan' %}" class="rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">Jahresplan</a>
+      <a href="{% url 'booking_month_import' %}" class="rounded-xl border border-primary-200 bg-primary-50 px-4 py-2.5 text-sm font-semibold text-primary-800 hover:bg-primary-100">Monats-Import (KI)</a>
+      <a href="{% url 'booking_create' %}" hx-get="{% url 'booking_create' %}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Buchung anlegen" class="rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">+ Buchung anlegen</a>
+    </div>
+  </div>
+
+  <section class="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2" aria-label="Filter">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900">Filter</h2>
+        <p class="text-xs text-slate-500">Standardmäßig werden nur aktuelle und kommende Buchungen angezeigt.</p>
+      </div>
+      <span id="booking-filter-badge">
+        {% if has_active_filters %}
+          <span class="inline-flex items-center rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700">Filter aktiv</span>
+        {% endif %}
+      </span>
+    </div>
+    <form method="get" action="{% url 'booking_list' %}" hx-get="{% url 'booking_list' %}" hx-target="#booking-results" hx-select="#booking-results" hx-select-oob="#booking-filter-badge,#booking-filter-reset" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-indicator="#booking-filter-indicator" data-auto-filter class="app-form flex flex-wrap items-end gap-3">
+      <div>
+        <label for="mode" class="mb-1 block text-xs font-semibold text-slate-700">Zeitraum</label>
+        <select id="mode" name="mode">
+          <option value="current" {% if mode == 'current' %}selected{% endif %}>Aktuell &amp; kommend</option>
+          <option value="past" {% if mode == 'past' %}selected{% endif %}>Vergangen</option>
+          <option value="all" {% if mode == 'all' %}selected{% endif %}>Alle</option>
+        </select>
+      </div>
+      <div>
+        <label for="month" class="mb-1 block text-xs font-semibold text-slate-700">Monat</label>
+        <select id="month" name="month">
+          <option value="">Alle Monate</option>
+          {% for m_num, m_name in month_choices %}
+            <option value="{{ m_num }}" {% if month == m_num|stringformat:'s' %}selected{% endif %}>{{ m_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="year" class="mb-1 block text-xs font-semibold text-slate-700">Jahr</label>
+        <input id="year" name="year" type="number" min="2000" max="2100" value="{{ year }}" placeholder="Alle Jahre">
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="sr-only">Filtern</button>
+        <span id="booking-filter-reset" hx-disinherit="*">
+          {% if has_active_filters %}
+            <a href="{% url 'booking_list' %}" hx-boost="true" hx-disinherit="*" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Zurücksetzen</a>
+          {% endif %}
+        </span>
+        <span id="booking-filter-indicator" class="htmx-indicator text-xs text-slate-400" aria-live="polite">Lädt …</span>
+      </div>
+    </form>
+  </section>
+
+  <div id="booking-results" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-4 py-3"><a href="{% sort_url 'period' %}" hx-get="{% sort_url 'period' %}" hx-target="#booking-results" hx-select="#booking-results" hx-swap="outerHTML" hx-push-url="true">Zeitraum{% if sort_key == 'period' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'name' %}" hx-get="{% sort_url 'name' %}" hx-target="#booking-results" hx-select="#booking-results" hx-swap="outerHTML" hx-push-url="true">Gruppe / Name{% if sort_key == 'name' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3 text-center"><a href="{% sort_url 'guests' %}" hx-get="{% sort_url 'guests' %}" hx-target="#booking-results" hx-select="#booking-results" hx-swap="outerHTML" hx-push-url="true">Gäste{% if sort_key == 'guests' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'arrival' %}" hx-get="{% sort_url 'arrival' %}" hx-target="#booking-results" hx-select="#booking-results" hx-swap="outerHTML" hx-push-url="true">Anreise{% if sort_key == 'arrival' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3"><a href="{% sort_url 'departure' %}" hx-get="{% sort_url 'departure' %}" hx-target="#booking-results" hx-select="#booking-results" hx-swap="outerHTML" hx-push-url="true">Abreise{% if sort_key == 'departure' %} {% if sort_dir == 'asc' %}↑{% else %}↓{% endif %}{% endif %}</a></th>
+            <th class="px-4 py-3">Info</th>
+            <th class="px-4 py-3 text-right">Aktionen</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for booking in bookings %}
+            <tr class="hover:bg-slate-50/70">
+              <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ booking.start_date|date:'d.m.Y' }} – {{ booking.end_date|date:'d.m.Y' }}</td>
+              <td class="px-4 py-3 font-semibold text-slate-900">
+                {{ booking.group_profile.name|default:booking.custom_name }}
+                {% if booking.group_profile %}<span class="block text-xs font-normal text-slate-500">{{ booking.custom_name }}</span>{% endif %}
+                {% if booking.links.all %}<span class="mt-1 flex flex-wrap gap-1">{% for link in booking.links.all %}<a class="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-100" href="{{ link.url }}" target="_blank" rel="noopener noreferrer" hx-boost="false">{{ link.title }}</a>{% endfor %}</span>{% endif %}
+              </td>
+              <td class="px-4 py-3 text-center font-medium text-slate-700">{{ booking.guest_count }}{% if booking.work_hours %}<span class="block text-xs font-normal text-slate-500">{{ booking.work_hours.total }} h Gästezeit · {{ booking.work_hours.hours_per_guest }} h/Gast</span><span class="block text-xs font-normal text-slate-500">K {{ booking.work_hours.küche }} · FD {{ booking.work_hours.frühdienst }} · S {{ booking.work_hours.spüler }} · H {{ booking.work_hours.haus }} h</span>{% endif %}</td>
+              <td class="px-4 py-3 text-slate-700">{{ booking.arrival_meal|default:'—' }}</td>
+              <td class="px-4 py-3 text-slate-700">{{ booking.departure_meal|default:'—' }}</td>
+              <td class="max-w-xs px-4 py-3 text-slate-600">{{ booking.info_text|default:'—' }}</td>
+              <td class="px-4 py-3 text-right">
+                <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                  <a class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" href="{% url 'booking_edit' booking.pk %}" hx-get="{% url 'booking_edit' booking.pk %}?drawer=1&amp;next={{ request.get_full_path|urlencode }}" hx-target="#drawer-content" hx-swap="innerHTML" data-drawer-trigger data-drawer-title="Buchung bearbeiten">Bearbeiten</a>
+                  {% if booking.end_date < today and not booking.is_reviewed_to_history %}
+                    <a class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100" href="{% url 'booking_history_review' booking.pk %}">Ins Gruppenwissen</a>
+                  {% elif booking.is_reviewed_to_history %}
+                    <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Übernommen</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" class="px-4 py-10 text-center text-sm text-slate-500">Keine Buchungen für die gewählten Filter gefunden.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+{% endblock %}

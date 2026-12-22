@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Team-Import (KI){% endblock %}
+{% block content %}
+<main class="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+  <div><a href="{% url 'employee_list' %}" class="text-sm text-primary-700">← Zur Teamverwaltung</a><h1 class="mt-2 text-3xl font-bold">Team-Import (KI)</h1><p class="mt-1 text-slate-600">Mehrere Mitarbeitende aus Listen und Dokumenten übernehmen.</p></div>
+  <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 1 – KI-Prompt kopieren</h2><textarea id="team-import-prompt" readonly class="app-form mt-3 min-h-64">{{ prompt }}</textarea><button type="button" id="copy-team-prompt" class="mt-3 rounded-xl bg-primary-600 px-4 py-2.5 font-semibold text-white">Prompt kopieren</button></section>
+  <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 2 – JSON einfügen &amp; prüfen</h2>
+    {% if error %}<p role="alert" class="my-3 rounded-lg bg-red-50 p-3 text-red-800">{{ error }}</p>{% endif %}
+    <form method="post" class="app-form mt-3">{% csrf_token %}<textarea name="json_text" required class="min-h-64" placeholder="JSON-Array aus der KI hier einfügen">{{ json_text }}</textarea><button name="action" value="preview" class="mt-3 rounded-xl bg-primary-600 px-4 py-2.5 font-semibold text-white">Vorschau prüfen</button></form>
+  </section>
+  {% if rows %}<section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-xl font-semibold">Schritt 3 – Vorschau ({{ rows|length }} Mitarbeitende)</h2>
+    <form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="action" value="import"><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="border-b text-slate-600"><th class="p-2">Import</th><th class="p-2">Name</th><th class="p-2">E-Mail</th><th class="p-2">Rolle</th><th class="p-2">Skills</th><th class="p-2">Std./Woche</th><th class="p-2">Urlaub</th><th class="p-2">Wochentage</th><th class="p-2">Geburtsdatum</th><th class="p-2">Staff-Recht</th></tr></thead><tbody>
+      {% for row in rows %}<tr class="border-b"><td class="p-2"><input type="checkbox" name="selected" value="{{ forloop.counter0 }}" aria-label="{{ row.short_name }} importieren" {% if row.selected %}checked{% endif %} {% if row.duplicate %}disabled{% endif %}></td><td class="p-2">{{ row.short_name }}</td><td class="p-2">{{ row.email }}{% if row.duplicate %}<span class="mt-1 block rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-900">E-Mail existiert bereits</span>{% endif %}</td><td class="p-2">{{ row.role_type }}</td><td class="p-2">{{ row.skills|join:", "|default:"—" }}</td><td class="p-2">{{ row.weekly_hours }}</td><td class="p-2">{{ row.annual_vacation_days }}</td><td class="p-2">{{ row.allowed_weekdays|join:", " }}</td><td class="p-2">{{ row.birth_date|default:"—" }}</td><td class="p-2"><label class="flex items-center gap-1"><input type="checkbox" name="staff" value="{{ forloop.counter0 }}">is_staff</label></td></tr>{% endfor %}
+    </tbody></table></div><p class="mt-3 text-sm text-amber-800">is_superuser wird immer deaktiviert. Passwörter werden als nicht verwendbar gesetzt.</p><button class="mt-4 rounded-xl bg-emerald-700 px-4 py-2.5 font-semibold text-white">Ausgewählte Mitarbeitende importieren</button></form>
+  </section>{% endif %}
+</main>
+{% endblock %}
+{% block extra_scripts %}<script>
+(() => {
+  const bind = (root = document) => {
+    const button = root.querySelector?.('#copy-team-prompt');
+    if (!button || button.dataset.initialized) return;
+    button.dataset.initialized = '1';
+    button.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(document.getElementById('team-import-prompt').value); window.showToast('Prompt in die Zwischenablage kopiert.', 'success'); }
+      catch (error) { window.showToast('Kopieren nicht möglich. Bitte den Prompt markieren und kopieren.', 'error'); }
+    });
+  };
+  bind(); document.body.addEventListener('htmx:load', event => bind(event.detail.elt));
+})();
+</script>{% endblock %}

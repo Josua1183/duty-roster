@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Urlaub oder Freiwunsch – {{ site_name }}{% endblock %}
+{% block content %}
+<main class="mx-auto max-w-xl space-y-5 px-4 py-5 text-base sm:py-7">
+  <header>
+    <p class="text-sm font-bold uppercase tracking-wide text-primary-700">Deine Wünsche</p>
+    <h1 class="mt-1 text-3xl font-bold text-slate-950">Urlaub oder Freiwunsch</h1>
+    <p class="mt-2 text-lg text-slate-600">Trage deine gewünschten Tage ein. Die Leitung prüft deinen Wunsch.</p>
+  </header>
+  {% if wish_blocks %}
+    <aside class="rounded-2xl border border-amber-300 bg-amber-50 p-4" role="note">
+      <h2 class="text-base font-bold text-amber-950">Gesperrte Zeiträume</h2>
+      {% for block in wish_blocks %}<p class="mt-1 text-base text-amber-900">{{ block.start_date|date:'d.m.Y' }} – {{ block.end_date|date:'d.m.Y' }}{% if block.reason %}: {{ block.reason }}{% endif %}</p>{% endfor %}
+    </aside>
+  {% endif %}
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form method="post" action="{% url 'absence_board' %}" hx-boost="false" class="app-form space-y-5">
+      {% csrf_token %}
+      {% for field in quick_form %}
+        {% if not field.is_hidden %}
+          <div class="{% if field.errors %}form-field-error{% endif %}">
+            <label for="{{ field.id_for_label }}" class="mb-2 block text-lg font-semibold text-slate-800">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="mt-2 text-base text-red-700">{{ error }}</p>{% endfor %}
+          </div>
+        {% else %}{{ field }}{% endif %}
+      {% endfor %}
+      <button type="submit" class="min-h-16 w-full rounded-xl bg-primary-700 px-5 py-4 text-lg font-bold text-white shadow-sm">Wunsch absenden</button>
+    </form>
+  </section>
+  <section class="space-y-3" aria-labelledby="simple-absence-list-heading">
+    <h2 id="simple-absence-list-heading" class="text-xl font-bold text-slate-950">Deine eingetragenen Wünsche</h2>
+    {% for absence in absences %}
+      <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-slate-950">{{ absence.get_absence_type_display }}</h3>
+            <p class="mt-1 text-base text-slate-700">{{ absence.start_date|date:'d.m.Y' }}{% if absence.end_date != absence.start_date %} – {{ absence.end_date|date:'d.m.Y' }}{% endif %}</p>
+            {% if absence.reason %}<p class="mt-1 text-base text-slate-600">{{ absence.reason }}</p>{% endif %}
+          </div>
+          <span class="shrink-0 rounded-full px-3 py-1 text-sm font-bold {% if absence.status == 'PENDING' %}bg-amber-100 text-amber-900{% elif absence.status == 'APPROVED' %}bg-emerald-100 text-emerald-900{% else %}bg-red-100 text-red-800{% endif %}">{{ absence.get_status_display }}</span>
+        </div>
+        {% if absence.status == 'PENDING' %}
+          <form method="post" action="{% url 'absence_withdraw' absence.pk %}" hx-boost="false" class="mt-3">{% csrf_token %}<input type="hidden" name="next" value="{% url 'absence_board' %}"><button type="submit" class="min-h-12 rounded-xl border border-slate-300 px-4 py-2 text-base font-semibold text-slate-700">Wunsch zurückziehen</button></form>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="rounded-2xl border border-slate-200 bg-white p-5 text-base text-slate-600">Du hast noch keine Wünsche eingetragen.</p>
+    {% endfor %}
+  </section>
+  <a href="{% url 'sick_leave' %}" class="flex min-h-16 items-center justify-center rounded-2xl bg-red-700 px-5 py-4 text-lg font-bold text-white">＋ Krankmelden</a>
+</main>
+{% endblock %}

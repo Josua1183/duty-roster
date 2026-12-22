@@ -1,0 +1,25 @@
+<div data-drawer-title="{% if is_create %}Abwesenheit eintragen{% else %}Abwesenheit bearbeiten{% endif %}">
+  <section class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <div>{% if not drawer_mode %}<h1 class="text-xl font-bold text-slate-950">{% if is_create %}Abwesenheit eintragen{% else %}Eintrag bearbeiten{% endif %}</h1>{% endif %}<p class="mt-1 text-sm text-slate-500">Person, Art und Zeitraum der Abwesenheit.</p></div>
+    {% if is_create %}<p class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Direkte Staff-Einträge werden automatisch als genehmigt gespeichert.</p>{% endif %}
+    <form id="absence-form" method="post" {% if drawer_mode %}action="{{ request.get_full_path }}" hx-post="{{ request.get_full_path }}" hx-target="#drawer-content" hx-swap="innerHTML" hx-boost="false" data-drawer-form{% endif %} class="app-form space-y-5">
+      {% csrf_token %}
+      {% if form.errors or form.non_field_errors %}<div data-form-error-banner class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">Bitte prüfe die markierten Felder.</div>{% endif %}
+      {% if form.non_field_errors %}<div class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <section class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+        <div><h2 class="text-sm font-semibold text-slate-900">Abwesenheitsdaten</h2><p class="mt-1 text-xs text-slate-500">Zusammengehörige Angaben stehen nebeneinander.</p></div>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {% for field in form %}
+            {% if field.is_hidden %}{{ field }}{% else %}
+              <div class="{% if field.errors %}form-field-error{% endif %} {% if field.name == 'reason' %}sm:col-span-2{% endif %}">
+                <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label }}</label>{{ field }}
+                {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </section>
+      {% if not drawer_mode %}<div class="flex justify-end gap-2"><a href="{% url 'absence_board' %}" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Abbrechen</a><button type="submit" class="rounded-xl bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700">Speichern</button></div>{% endif %}
+    </form>
+  </section>
+</div>

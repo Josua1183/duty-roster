@@ -1,0 +1,522 @@
+{% load static %}
+<!doctype html>
+<html lang="de" class="h-full" style="--brand-color-500: {{ brand_color_500 }}; --brand-color-600: {{ brand_color_600 }}; --brand-color-700: {{ brand_color_700 }};">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="{{ brand_color_600 }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="{% url 'pwa_manifest' %}">
+    <link rel="icon" href="{% static 'img/dutyroster-mark.svg' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/dutyroster-mark.svg' %}">
+    <title>{% block title %}{{ site_name }} · {{ site_subtitle }}{% endblock %}</title>
+
+    <script>
+      (() => {
+        if (window.__pwaInstallPromptListenersInitialized) return;
+        window.__pwaInstallPromptListenersInitialized = true;
+        window.__deferredPwaPrompt = window.__deferredPwaPrompt || null;
+        window.__pwaAppInstalled = window.__pwaAppInstalled === true;
+
+        window.addEventListener('beforeinstallprompt', (event) => {
+          event.preventDefault();
+          window.__deferredPwaPrompt = event;
+          window.dispatchEvent(new Event('pwa-install-prompt-available'));
+        });
+        window.addEventListener('appinstalled', () => {
+          window.__deferredPwaPrompt = null;
+          window.__pwaAppInstalled = true;
+          window.dispatchEvent(new Event('pwa-install-appinstalled'));
+        });
+      })();
+    </script>
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('{% url 'service_worker' %}', { scope: '/' }).catch(() => {});
+        });
+      }
+    </script>
+
+    {% if not tailwind_cdn_fallback %}
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    {% endif %}
+
+    <!-- HTMX (lokal gehostet) -->
+    <script src="{% static 'js/htmx.min.js' %}"></script>
+    <script src="{% static 'js/pwa-install-guide.js' %}" defer></script>
+    <script src="{% static 'js/form-ux.js' %}" defer></script>
+    <script src="{% static 'js/employee-form.js' %}" defer></script>
+    <script src="{% static 'js/booking-form.js' %}" defer></script>
+    <script src="{% static 'js/push-notifications.js' %}" defer></script>
+    <script src="{% static 'js/navigation-feedback.js' %}" defer></script>
+
+    <!-- Tailwind Config -->
+    {% if tailwind_cdn_fallback %}
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: {
+                50: '#f0fdfa',
+                100: '#ccfbf1',
+                200: '#99f6e4',
+                300: '#5eead4',
+                400: '#2dd4bf',
+                500: '{{ brand_color_500 }}',
+                600: '{{ brand_color_600 }}',
+                700: '{{ brand_color_700 }}',
+                800: '#115e59',
+                900: '#134e4a',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    {% endif %}
+
+    <style>
+      @view-transition { navigation: auto; }
+      #htmx-progress { opacity: 0; }
+      #htmx-progress.is-active { opacity: 1; }
+      #htmx-progress .htmx-progress-bar { width: 30%; height: 100%; background: var(--brand-color-500); transform: translateX(-100%); }
+      #htmx-progress.is-active .htmx-progress-bar { animation: htmx-progress 1.15s ease-in-out infinite; }
+      @keyframes htmx-progress { 0% { transform: translateX(-100%); } 50% { transform: translateX(220%); } 100% { transform: translateX(340%); } }
+      .roster-wrap { overflow: auto; max-height: 72vh; }
+      .roster-table { border-collapse: separate; border-spacing: 0; }
+      .roster-table th, .roster-table td { border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+      .roster-table thead th { position: sticky; top: 0; z-index: 20; }
+      .roster-table thead th:first-child { left: 0; z-index: 30; }
+      .roster-table tbody th { position: sticky; left: 0; z-index: 10; }
+      .weekend-row th, .weekend-row td:not(.shift-cell) { background: #f8fafc; }
+      .sunday-row th, .sunday-row td { border-bottom: 3px solid #64748b; }
+      .group-change-row th, .group-change-row td { border-top: 2px solid #475569; }
+      .shift-cell { min-width: 2.6rem; height: 2.35rem; line-height: 1.15; white-space: nowrap; user-select: none; transition: transform .1s ease, opacity .1s ease; }
+      .roster-compact .roster-wrap { max-height: none; }
+      .roster-compact .shift-cell { min-width: 2.25rem; height: 1.45rem; padding-top: 0; padding-bottom: 0; font-size: 11px; }
+      .roster-compact .roster-table thead th { padding: .25rem .35rem; white-space: nowrap; }
+      .roster-compact .roster-table tbody th { min-width: 5rem; padding: 0 .35rem; }
+      .roster-compact .roster-table tbody td:nth-last-child(3), .roster-compact .roster-table tbody td:nth-last-child(2) { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .shift-cell[draggable="true"] { cursor: grab; }
+      .shift-cell[draggable="true"]:active { cursor: grabbing; }
+      .shift-cell.is-dragging { opacity: .4; transform: scale(.95); }
+      .shift-cell.swap-candidate { outline: 1.5px dashed var(--brand-color-500); outline-offset: -2px; }
+      .shift-cell.swap-hover { outline: 2.5px solid var(--brand-color-600); outline-offset: -2px; background-color: #f0fdfa !important; color: #134e4a !important; }
+      .booking-day-trigger { position: relative; cursor: pointer; transition: background-color .15s ease; }
+      .booking-day-trigger:hover { background-color: #f0fdfa !important; }
+      .booking-day-trigger::after { content: '+'; opacity: 0; position: absolute; right: .35rem; color: var(--brand-color-600); font-weight: 700; }
+      .booking-day-trigger:hover::after { opacity: 1; }
+      .booking-range { background: var(--brand-color-500) !important; }
+      .booking-before { opacity: .38; }
+      .app-form input[type="text"],
+      .app-form input[type="search"],
+      .app-form input[type="email"],
+      .app-form input[type="password"],
+      .app-form input[type="number"],
+      .app-form input[type="date"],
+      .app-form select,
+      .app-form textarea,
+      .form-input {
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 0.625rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        background-color: #ffffff;
+        color: #0f172a;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .app-form input:focus,
+      .app-form select:focus,
+      .app-form textarea:focus,
+      .form-input:focus {
+        outline: none;
+        border-color: var(--brand-color-600);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-color-500) 22%, transparent);
+      }
+      .app-form input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--brand-color-600);
+        border-radius: 0.25rem;
+      }
+      .simple-mode .app-form input:not([type="checkbox"]),
+      .simple-mode .app-form select,
+      .simple-mode .app-form textarea {
+        min-height: 3.25rem;
+        padding: 0.75rem;
+        font-size: 1rem;
+      }
+      .simple-mode .app-form input[type="checkbox"] { width: 1.5rem; height: 1.5rem; }
+      .app-form :is(input, select, textarea)[aria-invalid="true"],
+      .app-form .form-field-error :is(input, select, textarea) {
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 0 2px rgb(220 38 38 / 18%);
+      }
+      .app-form input[type="checkbox"][aria-invalid="true"] { accent-color: #dc2626; }
+    </style>
+
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body {% if user.is_authenticated %}hx-boost="true"{% endif %} class="min-h-full bg-slate-50 font-sans text-slate-900 antialiased{% if simple_mode_active %} simple-mode text-base{% endif %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <div id="htmx-progress" class="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] transition-opacity duration-200" aria-hidden="true"><div class="htmx-progress-bar"></div></div>
+    {% if user.is_authenticated %}
+    <div class="{% if simple_mode_active %}flex min-h-screen flex-col pb-32{% else %}min-h-screen md:flex{% endif %}">
+      {% if not simple_mode_active %}
+      <aside class="hidden w-64 shrink-0 flex-col bg-slate-900 px-4 py-6 text-slate-100 md:fixed md:inset-y-0 md:flex">
+        <a href="{% url 'home' %}" class="mb-8 flex items-center gap-3 px-2 text-lg font-bold"><span class="rounded-xl bg-white p-2"><img src="{% static 'img/dutyroster-mark.svg' %}" alt="{{ site_name }}" class="h-10 w-10 object-contain"></span><span class="min-w-0"><span class="block text-sm leading-tight">{{ site_name }}</span><span class="mt-1 block text-xs font-normal text-slate-300">{{ site_subtitle }}</span></span></a>
+        <nav class="flex-1 space-y-6" aria-label="Hauptnavigation">
+          <div><p class="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">MEIN BEREICH</p>
+            <a href="{% url 'home' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'home' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Übersicht</a>
+            <a href="{% url 'monatsplan_aktuell' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"/></svg>Dienstplan</a>
+            <a href="{% url 'timekeeping_overview' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'timekeeping_overview' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'timekeeping_overview' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Arbeitszeiten</a>
+            {% if user.profile.role_type == 'FERIE' %}<a href="{% url 'availability_periods' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'availability_periods' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'availability_periods' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/></svg>Meine Anwesenheit</a>{% endif %}
+            <a href="{% url 'absence_board' %}" class="mb-1 flex items-center justify-between rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'absence_board' or request.resolver_match.url_name == 'absence_list' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'absence_board' or request.resolver_match.url_name == 'absence_list' %} aria-current="page"{% endif %}><span class="flex items-center gap-3"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>Wünsche &amp; Urlaub</span>{% include "common/_pending_absences_badge.html" with badge_id="pending-absences-badge-desktop" %}</a>
+            {% if not user.is_staff %}<a href="{% url 'sick_leave' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'sick_leave' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'sick_leave' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v8m-4-4h8"/><circle cx="12" cy="12" r="9"/></svg>Krankmelden</a>{% endif %}
+          </div>
+          {% if user.is_staff %}<div><p class="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">VERWALTUNG</p>
+            <a href="{% url 'booking_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'booking_list' or request.resolver_match.url_name == 'booking_year_plan' or request.resolver_match.url_name == 'booking_month_import' or request.resolver_match.url_name == 'booking_create' or request.resolver_match.url_name == 'booking_edit' or request.resolver_match.url_name == 'booking_history_review' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'booking_list' or request.resolver_match.url_name == 'booking_year_plan' or request.resolver_match.url_name == 'booking_month_import' or request.resolver_match.url_name == 'booking_create' or request.resolver_match.url_name == 'booking_edit' or request.resolver_match.url_name == 'booking_history_review' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5l7-2 7 2v16M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>Buchungen &amp; Freizeiten</a>
+            <a href="{% url 'employee_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'employee_list' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' or request.resolver_match.url_name == 'employee_create' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'employee_list' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' or request.resolver_match.url_name == 'employee_create' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm12 10v-2a4 4 0 0 0-3-3.87m-1-11.13a4 4 0 0 1 0 7.75"/></svg>Team</a>
+            <a href="{% url 'availability_overview' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'availability_overview' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'availability_overview' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"/></svg>Anwesenheiten</a>
+            <a href="{% url 'group_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'group_list' or request.resolver_match.url_name == 'group_detail' or request.resolver_match.url_name == 'group_create' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'group_list' or request.resolver_match.url_name == 'group_detail' or request.resolver_match.url_name == 'group_create' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Gruppenwissen</a>
+            <a href="{% url 'sick_leave' %}" class="mb-1 flex items-center justify-between rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'sick_leave' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'sick_leave' %} aria-current="page"{% endif %}><span class="flex items-center gap-3"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3.5h8M8 12h8m-8 4h5"/><path d="M12 8v2m-1-1h2"/></svg>Krankmeldungen</span>{% if unacknowledged_sick_leaves %}<span class="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{{ unacknowledged_sick_leaves|length }}</span>{% endif %}</a>
+            <a href="{% url 'global_settings' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {% if request.resolver_match.url_name == 'global_settings' %}bg-white/15 font-semibold text-white{% else %}text-slate-300 hover:bg-white/10{% endif %}"{% if request.resolver_match.url_name == 'global_settings' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1A1.7 1.7 0 0 0 4.2 12H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9z"/></svg>Einstellungen</a>
+          </div>{% endif %}
+        </nav>
+        <div class="border-t border-white/10 pt-4"><a href="{% url 'profile' %}" class="flex items-center gap-3 truncate px-3 text-sm font-semibold"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="truncate">{% if user.profile %}{{ user.profile.short_name }}{% else %}{{ user.email }}{% endif %}</span></a><p class="px-3 pt-1 text-xs text-slate-400">{{ user.profile.get_role_type_display|default:'Mitarbeiter' }}</p><form method="post" action="{% url 'logout' %}" hx-boost="false" class="mt-3">{% csrf_token %}<button type="submit" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-white/10"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Abmelden</button></form></div>
+      </aside>
+      {% endif %}
+      <div class="{% if not simple_mode_active %}min-h-screen {% endif %}min-w-0 flex-1 flex flex-col {% if not simple_mode_active %}md:ml-64{% endif %}">
+        {% if simple_mode_active %}
+        <header class="sticky top-0 z-40 flex min-h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 shadow-sm">
+          <a href="{% url 'profile' %}" class="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-800"><img src="{% static 'img/dutyroster-mark.svg' %}" alt="" class="h-9 w-9 rounded bg-white object-contain p-1"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span class="truncate">{{ user.profile.short_name }} · Profil</span></a>
+          <form method="post" action="{% url 'logout' %}" hx-boost="false">{% csrf_token %}<button type="submit" class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Abmelden</button></form>
+        </header>
+        {% else %}
+        <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur md:hidden"><div class="flex min-h-14 items-center justify-between px-4"><a href="{% url 'home' %}" class="flex items-center gap-2 font-bold"><img src="{% static 'img/dutyroster-mark.svg' %}" alt="" class="h-8 w-8 rounded bg-white object-contain p-1">{{ site_name }}</a><details class="relative"><summary class="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold">Menü<svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></summary><nav class="absolute right-0 z-50 mt-2 max-h-[calc(100vh-5rem)] w-72 max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-xl" aria-label="Mobile Navigation">
+          <div><p class="px-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">MEIN BEREICH</p>
+            <a href="{% url 'home' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'home' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Übersicht</a>
+            <a href="{% url 'monatsplan_aktuell' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"/></svg>Dienstplan</a>
+            <a href="{% url 'timekeeping_overview' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'timekeeping_overview' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'timekeeping_overview' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Arbeitszeiten</a>
+            {% if user.profile.role_type == 'FERIE' %}<a href="{% url 'availability_periods' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'availability_periods' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'availability_periods' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/></svg>Meine Anwesenheit</a>{% endif %}
+            <a href="{% url 'absence_board' %}" class="mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'absence_board' or request.resolver_match.url_name == 'absence_list' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'absence_board' or request.resolver_match.url_name == 'absence_list' %} aria-current="page"{% endif %}><span class="flex items-center gap-3"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg>Wünsche &amp; Urlaub</span>{% include "common/_pending_absences_badge.html" with badge_id="pending-absences-badge-mobile" %}</a>
+            {% if not user.is_staff %}<a href="{% url 'sick_leave' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'sick_leave' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'sick_leave' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v8m-4-4h8"/><circle cx="12" cy="12" r="9"/></svg>Krankmelden</a>{% endif %}
+          </div>
+          {% if user.is_staff %}<div><p class="px-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">VERWALTUNG</p>
+            <a href="{% url 'booking_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'booking_list' or request.resolver_match.url_name == 'booking_year_plan' or request.resolver_match.url_name == 'booking_month_import' or request.resolver_match.url_name == 'booking_create' or request.resolver_match.url_name == 'booking_edit' or request.resolver_match.url_name == 'booking_history_review' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'booking_list' or request.resolver_match.url_name == 'booking_year_plan' or request.resolver_match.url_name == 'booking_month_import' or request.resolver_match.url_name == 'booking_create' or request.resolver_match.url_name == 'booking_edit' or request.resolver_match.url_name == 'booking_history_review' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5l7-2 7 2v16M9 9h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1"/></svg>Buchungen &amp; Freizeiten</a>
+            <a href="{% url 'employee_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'employee_list' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' or request.resolver_match.url_name == 'employee_create' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'employee_list' or request.resolver_match.url_name == 'employee_detail' or request.resolver_match.url_name == 'employee_edit' or request.resolver_match.url_name == 'employee_create' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm12 10v-2a4 4 0 0 0-3-3.87m-1-11.13a4 4 0 0 1 0 7.75"/></svg>Team</a>
+            <a href="{% url 'availability_overview' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'availability_overview' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'availability_overview' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"/></svg>Anwesenheiten</a>
+            <a href="{% url 'group_list' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'group_list' or request.resolver_match.url_name == 'group_detail' or request.resolver_match.url_name == 'group_create' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'group_list' or request.resolver_match.url_name == 'group_detail' or request.resolver_match.url_name == 'group_create' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Gruppenwissen</a>
+            <a href="{% url 'sick_leave' %}" class="mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'sick_leave' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'sick_leave' %} aria-current="page"{% endif %}><span class="flex items-center gap-3"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3.5h8M8 12h8m-8 4h5"/><path d="M12 8v2m-1-1h2"/></svg>Krankmeldungen</span>{% if unacknowledged_sick_leaves %}<span class="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{{ unacknowledged_sick_leaves|length }}</span>{% endif %}</a>
+            <a href="{% url 'global_settings' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'global_settings' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'global_settings' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1A1.7 1.7 0 0 0 4.2 12H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9z"/></svg>Einstellungen</a>
+          </div>{% endif %}
+          <div class="border-t border-slate-200 pt-2"><a href="{% url 'profile' %}" class="mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm {% if request.resolver_match.url_name == 'profile' %}bg-primary-50 font-semibold text-primary-800{% else %}text-slate-700 hover:bg-slate-100{% endif %}"{% if request.resolver_match.url_name == 'profile' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>Profil</a><form method="post" action="{% url 'logout' %}" hx-boost="false">{% csrf_token %}<button type="submit" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>Abmelden</button></form></div>
+        </nav></details></div></header>
+        {% endif %}
+    {% endif %}
+    {% if not user.is_authenticated %}<div class="flex min-h-screen flex-col">{% endif %}
+    <div id="toast-container" class="pointer-events-none fixed right-4 top-20 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite" aria-atomic="false">
+      {% for message in messages %}
+        {% if 'error' in message.tags %}
+          {% include "common/_toast.html" with message=message toast_type="error" %}
+        {% elif 'warning' in message.tags %}
+          {% include "common/_toast.html" with message=message toast_type="warning" %}
+        {% elif 'info' in message.tags %}
+          {% include "common/_toast.html" with message=message toast_type="info" %}
+        {% else %}
+          {% include "common/_toast.html" with message=message toast_type="success" %}
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div id="app-drawer" class="fixed inset-0 z-[60] hidden" aria-hidden="true">
+      <button type="button" class="absolute inset-0 h-full w-full cursor-default bg-slate-950/40 opacity-0 transition-opacity duration-200" data-drawer-backdrop aria-label="Formular schließen"></button>
+      <aside class="absolute inset-y-0 right-0 flex w-full max-w-2xl translate-x-full flex-col bg-white shadow-2xl transition-transform duration-200" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-describedby="drawer-content">
+        <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-7">
+          <h2 id="drawer-title" class="text-lg font-bold text-slate-950">Formular</h2>
+          <button type="button" class="rounded-lg px-2 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-500" data-drawer-close aria-label="Formular schließen">×</button>
+        </header>
+        <div id="drawer-content" class="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7" aria-live="polite">
+          <p class="text-sm text-slate-500">Formular wird geladen …</p>
+        </div>
+        <footer class="flex shrink-0 justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 shadow-[0_-8px_18px_-18px_rgba(15,23,42,0.6)] sm:px-7">
+          <button type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-drawer-close>Abbrechen / Schließen</button>
+          <button type="button" class="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700" data-drawer-submit>Speichern</button>
+        </footer>
+      </aside>
+    </div>
+    <main class="flex-1">
+      {% block content %}{% endblock %}
+    </main>
+    {% block extra_scripts %}{% endblock %}
+    {% if user.is_authenticated %}
+      <footer class="mt-auto border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400"><span>{{ org_name }}</span><span class="px-1">·</span>{% if imprint_url %}<a href="{{ imprint_url }}" target="_blank" rel="noopener noreferrer" hx-boost="false" class="hover:text-slate-600">Impressum</a><span class="px-1">·</span>{% endif %}<a href="{% url 'privacy' %}" class="hover:text-slate-600">Datenschutz</a></footer>
+      </div>
+      {% if simple_mode_active %}
+        <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-18px_rgba(15,23,42,0.5)]" aria-label="Hauptnavigation">
+          <div class="mx-auto grid max-w-xl grid-cols-4">
+            <a data-simple-bottom-tab href="{% url 'home' %}" class="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold {% if request.resolver_match.url_name == 'home' %}text-primary-700{% else %}text-slate-600{% endif %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Start</span></a>
+            <a data-simple-bottom-tab href="{% url 'monatsplan_aktuell' %}" class="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold {% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %}text-primary-700{% else %}text-slate-600{% endif %}"{% if request.resolver_match.url_name == 'monatsplan_aktuell' or request.resolver_match.url_name == 'monatsplan_ansicht' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3m-3 3h7"/></svg><span>Schichten</span></a>
+            <a data-simple-bottom-tab href="{% url 'timekeeping_overview' %}" class="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-sm font-semibold {% if request.resolver_match.url_name == 'timekeeping_overview' %}text-primary-700{% else %}text-slate-600{% endif %}"{% if request.resolver_match.url_name == 'timekeeping_overview' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Zeiten</span></a>
+            <a data-simple-bottom-tab href="{% url 'absence_board' %}" class="flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-center text-sm font-semibold {% if request.resolver_match.url_name == 'absence_board' %}text-primary-700{% else %}text-slate-600{% endif %}"{% if request.resolver_match.url_name == 'absence_board' %} aria-current="page"{% endif %}><svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/></svg><span>Urlaub / Krank</span></a>
+          </div>
+        </nav>
+      {% endif %}
+      </div>
+    {% else %}
+      <footer class="mt-auto border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-400"><span>{{ org_name }}</span><span class="px-1">·</span>{% if imprint_url %}<a href="{{ imprint_url }}" target="_blank" rel="noopener noreferrer" hx-boost="false" class="hover:text-slate-600">Impressum</a><span class="px-1">·</span>{% endif %}<a href="{% url 'privacy' %}" class="hover:text-slate-600">Datenschutz</a></footer>
+    </div>
+    {% endif %}
+    <script>
+      (() => {
+        const TOAST_DELAY_MS = 3800;
+        const URGENT_DELAY_MS = TOAST_DELAY_MS * 2;
+        const ACTION_MIN_DELAY_MS = 6000;
+
+        const closeToast = (toast) => {
+          if (!toast || toast.dataset.toastClosing === '1') return;
+          toast.dataset.toastClosing = '1';
+          clearTimeout(toast._dismissTimer);
+          toast.classList.add('opacity-0');
+          setTimeout(() => toast.remove(), 300);
+        };
+
+        const bindToast = (toast, delay) => {
+          if (!toast || toast.dataset.toastBound === '1') return;
+          toast.dataset.toastBound = '1';
+          toast.querySelector('.toast-close')?.addEventListener('click', () => closeToast(toast));
+          const start = () => {
+            if (toast.dataset.toastClosing === '1') return;
+            clearTimeout(toast._dismissTimer);
+            toast._dismissTimer = setTimeout(() => closeToast(toast), delay);
+          };
+          toast.addEventListener('mouseenter', () => clearTimeout(toast._dismissTimer));
+          toast.addEventListener('mouseleave', start);
+          start();
+        };
+
+        window.initToasts = (root = document) => {
+          if (!root) return;
+          const toasts = [];
+          if (root.matches?.('.toast-message')) toasts.push(root);
+          root.querySelectorAll?.('.toast-message').forEach((toast) => toasts.push(toast));
+          toasts.forEach((toast) => {
+            const urgent = ['error', 'warning'].includes(toast.dataset.toastType);
+            bindToast(toast, urgent ? URGENT_DELAY_MS : TOAST_DELAY_MS);
+          });
+        };
+
+        window.showToast = (message, type = 'success', actionLabel = null, onAction = null) => {
+          const container = document.getElementById('toast-container');
+          if (!container) return;
+          const urgent = type === 'error' || type === 'warning';
+          const colors = urgent
+            ? 'border-red-300 bg-red-700 text-white'
+            : type === 'success'
+              ? 'border-emerald-700 bg-emerald-800 text-white'
+              : 'border-slate-700 bg-slate-800 text-white';
+          const toast = document.createElement('div');
+          toast.className = `toast-message pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl transition-opacity duration-300 ${colors}`;
+          toast.dataset.toastType = type;
+          toast.setAttribute('role', urgent ? 'alert' : 'status');
+          if (type === 'success' || type === 'info') {
+            const check = document.createElement('span');
+            check.className = 'mt-0.5 shrink-0';
+            check.textContent = '✓';
+            check.setAttribute('aria-hidden', 'true');
+            toast.appendChild(check);
+          }
+          const text = document.createElement('span');
+          text.className = 'min-w-0 flex-1';
+          text.textContent = message;
+          toast.appendChild(text);
+          if (actionLabel && typeof onAction === 'function') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = actionLabel;
+            btn.className = 'rounded-lg bg-white/20 px-2.5 py-1 text-xs font-semibold hover:bg-white/30';
+            btn.addEventListener('click', () => { onAction(); closeToast(toast); });
+            toast.appendChild(btn);
+          }
+          const close = document.createElement('button');
+          close.type = 'button';
+          close.textContent = '×';
+          close.setAttribute('aria-label', 'Meldung schließen');
+          close.className = 'toast-close -mr-1 -mt-1 rounded-md px-1.5 text-xl leading-6 text-white/80 hover:bg-white/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-white';
+          toast.appendChild(close);
+          container.appendChild(toast);
+          const baseDelay = urgent ? URGENT_DELAY_MS : TOAST_DELAY_MS;
+          bindToast(toast, actionLabel ? Math.max(baseDelay, ACTION_MIN_DELAY_MS) : baseDelay);
+        };
+
+        window.consumePendingToast = () => {
+          try {
+            const raw = sessionStorage.getItem('pendingToast');
+            if (!raw) return;
+            sessionStorage.removeItem('pendingToast');
+            const data = JSON.parse(raw);
+            if (data?.message) window.showToast?.(data.message, data.type || 'success');
+          } catch (_) {}
+        };
+
+        window.initToasts(document);
+        window.consumePendingToast();
+      })();
+
+      window.initWeeklyHoursChanges = (root = document) => {
+        const forms = [];
+        if (root.matches?.('form.app-form')) forms.push(root);
+        root.querySelectorAll?.('form.app-form').forEach((form) => forms.push(form));
+        forms.forEach((form) => {
+          if (form.dataset.weeklyHoursInitialized === '1') return;
+          const list = form.querySelector('#weekly-hours-change-list');
+          const hidden = form.querySelector('#id_weekly_hours_changes');
+          const addButton = form.querySelector('#add-weekly-hours-change');
+          if (!list || !hidden || !addButton) return;
+          form.dataset.weeklyHoursInitialized = '1';
+
+          let initial = [];
+          try {
+            initial = JSON.parse(hidden.value || '[]');
+          } catch (_) {}
+          if (!Array.isArray(initial)) initial = [];
+
+          const sync = () => {
+            hidden.value = JSON.stringify(Array.from(list.children).map((row) => ({
+              effective_from: row.querySelector('.hours-effective-from').value,
+              weekly_hours: row.querySelector('.hours-weekly-hours').value,
+            })).filter((change) => change.effective_from && change.weekly_hours));
+          };
+          const addRow = (change = {}) => {
+            const row = document.createElement('div');
+            row.className = 'flex flex-wrap items-end gap-2';
+
+            const dateLabel = document.createElement('label');
+            dateLabel.className = 'min-w-40 flex-1 text-xs text-slate-600';
+            dateLabel.textContent = 'Gültig ab';
+            const dateInput = document.createElement('input');
+            dateInput.type = 'date';
+            dateInput.className = 'form-input mt-1 hours-effective-from';
+            dateInput.value = change.effective_from || '';
+            dateLabel.appendChild(dateInput);
+
+            const hoursLabel = document.createElement('label');
+            hoursLabel.className = 'min-w-40 flex-1 text-xs text-slate-600';
+            hoursLabel.textContent = 'Neue Wochenstunden';
+            const hoursInput = document.createElement('input');
+            hoursInput.type = 'number';
+            hoursInput.min = '0';
+            hoursInput.step = '0.01';
+            hoursInput.className = 'form-input mt-1 hours-weekly-hours';
+            hoursInput.value = change.weekly_hours ?? '';
+            hoursLabel.appendChild(hoursInput);
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'rounded-lg px-2 py-2 text-xs font-semibold text-red-700';
+            removeButton.textContent = 'Entfernen';
+            removeButton.addEventListener('click', () => { row.remove(); sync(); });
+            row.append(dateLabel, hoursLabel, removeButton);
+            row.querySelectorAll('input').forEach((input) => {
+              input.addEventListener('input', sync);
+              input.addEventListener('change', sync);
+            });
+            list.appendChild(row);
+            sync();
+          };
+
+          addButton.addEventListener('click', () => addRow());
+          initial.forEach((change) => addRow(change));
+          sync();
+        });
+      };
+      window.initWeeklyHoursChanges(document);
+
+      if (!window.__appHtmxListenersBound) {
+        window.__appHtmxListenersBound = true;
+        document.body.addEventListener('htmx:beforeSwap', (event) => {
+          const status = event.detail.xhr?.status;
+          if ([400, 422, 409].includes(status) && event.detail.target?.id === 'clock-card') {
+            event.detail.shouldSwap = true;
+            event.detail.isError = false;
+          }
+          if (event.detail.target === document.body || event.detail.target?.contains(document.getElementById('clock-card'))) clearInterval(window._clockInterval);
+          if (event.detail.target === document.body || event.detail.target?.contains(document.getElementById('roster-calculating-banner'))) {
+            clearInterval(window._rosterStatusTimer);
+            window._rosterStatusTimer = null;
+          }
+        });
+        document.body.addEventListener('htmx:responseError', (event) => {
+          const status = event.detail.xhr?.status;
+          if ([403, 500].includes(status)) {
+            const message = status === 403 ? 'Deine Sitzung ist abgelaufen oder die Anfrage wurde abgelehnt. Bitte lade die Seite neu.' : 'Beim Speichern ist ein Serverfehler aufgetreten. Bitte versuche es erneut.';
+            window.showToast?.(message, 'error');
+          }
+        });
+        document.body.addEventListener('htmx:sendError', () => {
+          window.showToast?.('Der Server ist nicht erreichbar. Bitte prüfe deine Verbindung.', 'error');
+        });
+        document.body.addEventListener('htmx:timeout', () => {
+          window.showToast?.('Die Anfrage hat zu lange gedauert. Bitte versuche es erneut.', 'error');
+        });
+        document.body.addEventListener('htmx:beforeRequest', (event) => {
+          if (event.detail.elt?.closest('#clock-card')) clearInterval(window._clockInterval);
+        });
+        document.body.addEventListener('htmx:afterRequest', (event) => {
+          if (event.detail.elt?.closest('#clock-card')) window.initClockCard?.(document.getElementById('clock-card'));
+        });
+        document.body.addEventListener('htmx:load', (event) => {
+          const root = event.detail.elt;
+          window.initToasts?.(root); window.consumePendingToast?.(); window.initClockCard?.(root); window.initBookingForm?.(root); window.initEmployeeForm?.(root); window.initWeeklyHoursChanges?.(root); window.initAvailabilityPeriods?.(root); window.initBookingWizard?.(root); window.initAutoFilters?.(root);
+        });
+        document.body.addEventListener('htmx:oobAfterSwap', (event) => {
+          window.initToasts?.(event.detail.target);
+        });
+        const boundAutoFilters = new WeakSet();
+        window.initAutoFilters = (root = document) => {
+          const scope = root.querySelectorAll ? root : document;
+          scope.querySelectorAll('form[data-auto-filter]').forEach((form) => {
+            if (boundAutoFilters.has(form)) return;
+            boundAutoFilters.add(form);
+            let timer = null;
+            const textSelector = 'input[type="search"], input[type="text"], input[type="number"]';
+            const snapshot = () => new URLSearchParams(new FormData(form)).toString();
+            let lastSubmitted = snapshot();
+            const submitIfChanged = () => {
+              clearTimeout(timer);
+              const current = snapshot();
+              if (current === lastSubmitted) return;
+              lastSubmitted = current;
+              form.requestSubmit();
+            };
+            form.addEventListener('change', (event) => {
+              if (event.target.matches('select, input[type="checkbox"]')) submitIfChanged();
+            });
+            form.addEventListener('input', (event) => {
+              if (!event.target.matches(textSelector)) return;
+              clearTimeout(timer);
+              timer = setTimeout(submitIfChanged, 300);
+            });
+            form.addEventListener('search', (event) => {
+              if (event.target.matches('input[type="search"]')) submitIfChanged();
+            });
+            form.addEventListener('submit', () => {
+              clearTimeout(timer);
+              lastSubmitted = snapshot();
+            });
+          });
+        };
+        window.initAutoFilters(document);
+        document.body.addEventListener('app:toast', (event) => {
+          const detail = event.detail || {};
+          window.showToast?.(detail.message || '', detail.type || 'success');
+        });
+      }
+    </script>
+    {% if user.is_authenticated %}<script>(() => { const button=document.getElementById('mobile-nav-toggle'), menu=document.getElementById('mobile-navigation'), openIcon=document.getElementById('mobile-nav-open-icon'), closeIcon=document.getElementById('mobile-nav-close-icon'); if(!button||!menu)return; button.addEventListener('click',()=>{const expanded=button.getAttribute('aria-expanded')==='true'; button.setAttribute('aria-expanded',String(!expanded)); button.setAttribute('aria-label',expanded?'Menü öffnen':'Menü schließen'); menu.classList.toggle('hidden',expanded); openIcon.classList.toggle('hidden',!expanded); closeIcon.classList.toggle('hidden',expanded);}); })();</script>{% endif %}
+  </body>
+</html>
